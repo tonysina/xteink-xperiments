@@ -1,0 +1,4 @@
+#pragma once
+// Generated at configure time from the environment; lives only in the build directory (gitignored).
+#define X3_WIFI_SSID "@X3_WIFI_SSID@"
+#define X3_WIFI_PASS "@X3_WIFI_PASS@"

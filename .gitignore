@@ -1,0 +1,22 @@
+# Toolchains and build output (each build installs its own toolchain locally)
+.toolchain/
+build/
+build-qemu/
+target/
+sim-out/
+__pycache__/
+.DS_Store
+# ESP-IDF generated config (sdkconfig.defaults* are tracked)
+sdkconfig
+sdkconfig.old
+# Worker checkpoints and local scratch
+checkpoints/
+# Exploration builds superseded by ab-hybrid; patched QEMU build tree (patch is in foundations/qemu/)
+foundations/a-espidf-native/
+foundations/b-espidf-freeink/
+foundations/qemu-rust/
+# Bench raw run directories (reports are tracked)
+foundations/bench/results/simcwd-*/
+# Local secrets
+*.local
+.env

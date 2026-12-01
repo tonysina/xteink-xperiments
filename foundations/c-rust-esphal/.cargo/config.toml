@@ -1,0 +1,9 @@
+[build]
+target = "riscv32imc-unknown-none-elf"
+
+[target.riscv32imc-unknown-none-elf]
+rustflags = ["-C", "force-frame-pointers", "-C", "link-arg=-Tlinkall.x"]
+
+[env]
+# Bench parity: MTU 1476 gives TCP MSS 1436 (MTU - 40), matching ESP-IDF CONFIG_LWIP_TCP_MSS.
+ESP_RADIO_CONFIG_WIFI_MTU = "1476"

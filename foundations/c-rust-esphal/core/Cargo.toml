@@ -1,0 +1,12 @@
+[package]
+name = "x3-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# no_std, no ESP dependencies: drivers (against the Bus trait) and the app layer.
+[dependencies]
+embedded-graphics = "=0.8.2"
+
+[dev-dependencies]
+embassy-futures = "=0.1.2"
