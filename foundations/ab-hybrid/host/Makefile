@@ -1,5 +1,5 @@
 # Host simulator and unit tests (macOS clang, no ESP-IDF). Run from this directory.
-CFLAGS += -std=c11 -Wall -Wextra -O1 -g -I../main -I../components/freeink-x3/include
+CFLAGS += -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -O1 -g -I../main -I../components/freeink-x3/include
 APP = ../main/app.c ../main/metrics.c fake_platform.c
 
 all: build/sim build/test_app

@@ -2,7 +2,7 @@
 
 New, non-reader firmware for the **Xteink X3** e-ink device (ESP32-C3, 792×528 e-ink, IMU, RTC, fuel gauge, WiFi, BLE).
 
-- **Ideas** live on the GitHub Project *X3 ideas* (one issue per idea, labelled `idea`). Rejected ideas and existing
+- **Ideas** live on the GitHub Project [*X3 ideas*](#) (one issue per idea, labelled `idea`). Rejected ideas and existing
   community projects are in [docs/ideas.md](docs/ideas.md).
 - **Two foundations**, built to the same feature set and benchmark, are the base for all work:
   - [`foundations/ab-hybrid/`](foundations/ab-hybrid/): ESP-IDF 5.5.6 in C, with the reference X3 display drivers vendored unchanged.
