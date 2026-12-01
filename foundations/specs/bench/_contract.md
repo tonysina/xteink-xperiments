@@ -23,10 +23,10 @@ JSON on one line, no spaces required, keys in this order. Anything else on the s
 | `heap_min` | B | lowest `heap_free` since boot |
 | `heap_largest` | B | largest single allocatable block |
 | `stack_hwm` | B | per task, smallest remaining stack ever; stage = task name |
-| `boot_first_frame` | ms | reset to first framebuffer handed to the display driver |
+| `boot_first_frame` | ms | from the application entry point (first statement of `app_main` on ESP-IDF, of `main` on Rust; the host sim's `main`) to the first framebuffer handed to the display driver, i.e. immediately before the first panel-refresh call. Excludes ROM and bootloader, no panel I/O. |
 | `refresh` | ms | one panel refresh; stage = `full` or `fast` |
 | `render` | us | time to draw a frame into the framebuffer (no panel I/O); stage = `text` / `invert` / `splash` |
-| `upload` | ms | `POST /image` first byte received to response sent |
+| `upload` | ms | `POST /image` handler entry (request headers parsed; the ESP-IDF httpd cannot see the first byte) to the response sent. Excludes the panel refresh, which runs after the response in every environment. |
 | `http_latency` | ms | `GET /status` request received to response sent |
 | `ble_write` | ms | characteristic write received to text drawn into the framebuffer |
 | `wifi_connect` | ms | STA start to IP acquired |
@@ -70,3 +70,9 @@ Each build writes `PARITY.md`: one row per setting with the exact config key/val
   `render invert` inverts the whole 52,272-byte frame. `render splash` is excluded from cross-build comparison (different content).
 - **Known, accepted deviations**: ESP-IDF has no LTO; the Rust HTTP server serves 1 connection at a time (RAM).
   HTTP metrics in QEMU exist only for ESP-IDF (open_eth); they are not compared across builds.
+- **2026-12-01, issue #11: `boot_first_frame` and `upload` now start and end at the same points in both builds** (section 2
+  meanings updated). `boot_first_frame`: application entry, not chip reset, because the ESP-IDF build has no reset-based clock
+  (`esp_timer` starts during app startup) that is known to behave the same in QEMU as the Rust SYSTIMER, and no IDF QEMU run was
+  possible here; the Rust firmware now subtracts its `main` entry reading. `upload`: start moves from the first byte (`sim`) to
+  handler entry after headers parsed in both sims to match the devices, and the panel refresh moves after the response in all four
+  places so it is no longer inside `upload` (it stays in `refresh`).

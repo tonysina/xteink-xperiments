@@ -152,9 +152,9 @@ static void go_to_sleep(const char *why, bool idle) {
 void app_main(void) {
   s_mlock = xSemaphoreCreateMutex();
 #ifdef X3_QEMU
-  metrics_init("qemu", 0);
+  metrics_init("qemu", plat_ms());  // boot_first_frame starts at app_main entry, like the host sim and the Rust build
 #else
-  metrics_init("device", 0);
+  metrics_init("device", plat_ms());
 #endif
   plat_snapshot("boot");
   ESP_LOGI(TAG, "wake cause=%d", (int)esp_sleep_get_wakeup_cause());
@@ -167,8 +167,8 @@ void app_main(void) {
     ESP_LOGE(TAG, "framebuffer alloc failed");
     abort();
   }
-  s_marks.boot_to_first_frame_ms = plat_ms();
-  ESP_LOGI(TAG, "[boot] first frame at %u ms (esp_timer, excludes ROM/bootloader)", (unsigned)s_marks.boot_to_first_frame_ms);
+  s_marks.boot_to_first_frame_ms = metrics_t_ms();
+  ESP_LOGI(TAG, "[boot] first frame at %u ms (app_main entry, excludes ROM/bootloader)", (unsigned)s_marks.boot_to_first_frame_ms);
   uint32_t h[2];
   heap_log("splash", h);
   plat_snapshot("after_display");

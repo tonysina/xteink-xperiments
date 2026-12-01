@@ -121,9 +121,9 @@ fn handle(stream: TcpStream, sim: &Mutex<Sim>) -> std::io::Result<()> {
             }
             s.app.show_back();
             s.touch();
-            s.show(Mode::Fast, "http-image");
             respond(&mut w, "200 OK", "{\"ok\":true}");
-            s.metric("upload", "", t.elapsed().as_micros() as u32);
+            s.metric("upload", "", t.elapsed().as_micros() as u32); // response sent; the refresh is not part of upload
+            s.show(Mode::Fast, "http-image");
         }
         ("GET", "/status") => {
             let mut s = sim.lock().unwrap();
@@ -145,6 +145,7 @@ fn handle(stream: TcpStream, sim: &Mutex<Sim>) -> std::io::Result<()> {
 }
 
 fn main() {
+    let boot = Instant::now(); // boot_first_frame start: application entry (app_main entry on both firmwares)
     let port = std::env::args().nth(1).unwrap_or("8080".into());
     let out = std::env::var("X3_OUT").unwrap_or("sim-out".into());
     let idle = Duration::from_millis(
@@ -154,7 +155,6 @@ fn main() {
             .unwrap_or(app::IDLE_SLEEP_MS),
     );
     std::fs::create_dir_all(&out).expect("create output dir");
-    let boot = Instant::now();
     let a = Box::leak(Box::new([0xff; BYTES]));
     let b = Box::leak(Box::new([0xff; BYTES]));
     // free_heap stays 0: the host has no esp-alloc heap to measure.
