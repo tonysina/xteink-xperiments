@@ -28,6 +28,10 @@ PATH=../qemu-venv/bin:$PATH PKG_CONFIG_PATH=$PWD/../slirp-prefix/lib/pkgconfig .
   --enable-gcrypt --enable-tcg --enable-slirp --disable-werror
 PATH=../qemu-venv/bin:$PATH ninja qemu-system-riscv32      # -> target/qemu-obj/qemu-system-riscv32
 ```
+CI builds this in the `qemu-bench` job of `.github/workflows/ci.yml` (cached by QEMU commit + patch hash + runner OS) and
+runs `ninja install` to `target/qemu-patched`; `qemu-obj/qemu-system-riscv32` is a symlink to the installed binary.
+Linux deps (Ubuntu): `libglib2.0-dev libpixman-1-dev libgcrypt20-dev libslirp-dev ninja-build meson`; no local libslirp build.
+
 `--without-default-features` is required on this Mac. Otherwise configure finds stray gnutls and fuse `.pc` files whose
 headers are missing.
 
