@@ -7,7 +7,7 @@ make -s -C host build/sim
 PORT=${PORT:-18080}
 rm -rf sim-out && mkdir -p sim-out
 T=$(mktemp -d)
-trap 'kill $SIM 2>/dev/null; rm -rf "$T"' EXIT
+trap 'kill $SIM 2>/dev/null || true; rm -rf "$T"' EXIT
 mkfifo "$T/in"
 SIM_IDLE_MS=3000 host/build/sim "$PORT" < "$T/in" > sim-out/sim.log 2>&1 &
 SIM=$!
