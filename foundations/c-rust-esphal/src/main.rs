@@ -99,6 +99,7 @@ impl Ui<'_> {
 
 #[esp_rtos::main]
 async fn main(_spawner: embassy_executor::Spawner) {
+    let boot_us = bench::us(); // boot_first_frame start: application entry (app_main entry on the ESP-IDF build)
     bench::paint_stack();
     #[cfg(feature = "qemu")]
     println!("[qemu] entered main");
@@ -183,9 +184,9 @@ async fn main(_spawner: embassy_executor::Spawner) {
         panel_name,
         esp_alloc::HEAP.free(),
     );
-    // reset -> first framebuffer handed to the display driver
-    ui.status.boot_to_first_frame_ms = bench::ms();
-    bench::metric("boot_first_frame", "", bench::us() as u32);
+    // application entry -> first framebuffer handed to the display driver
+    ui.status.boot_to_first_frame_ms = ((bench::us() - boot_us) / 1000) as u32;
+    bench::metric("boot_first_frame", "", (bench::us() - boot_us) as u32);
     ui.refresh(mode, "splash").await;
     bench::sample("after_display");
     let ui: Shared = Mutex::new(ui);

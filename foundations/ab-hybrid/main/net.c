@@ -56,7 +56,7 @@ const char *plat_wifi_drop(void) { return "no-wifi-in-qemu"; }
 #endif
 
 static esp_err_t post_image(httpd_req_t *req) {
-  const uint64_t t0 = plat_us();  // handler entry = headers parsed; closest hook to the first body byte
+  const uint64_t t0 = plat_us();  // upload start: handler entry = headers parsed (esp_http_server cannot see the first byte)
   app_touch();
   if (app_image_check((long)req->content_len) != 200) {
     httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "body must be 52272 bytes (792x528, 1 bpp)");
@@ -75,10 +75,10 @@ static esp_err_t post_image(httpd_req_t *req) {
     }
     got += r;
   }
+  httpd_resp_sendstr(req, "ok\n");  // response first: the panel refresh is not part of `upload`
+  metric("upload", (plat_us() - t0) / 1e3, "ms", "");
   app_image_commit(a);
   app_unlock();
-  httpd_resp_sendstr(req, "ok\n");
-  metric("upload", (plat_us() - t0) / 1e3, "ms", "");
   metrics_mark(MARK_HTTP);
   return ESP_OK;
 }

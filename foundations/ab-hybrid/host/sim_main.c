@@ -46,11 +46,9 @@ static void http(int c) {
   char buf[4096];
   size_t got = 0;
   char *end = NULL;
-  uint64_t first_byte = 0;
   while (!end && got < sizeof buf - 1) {  // read the request head
     const ssize_t r = read(c, buf + got, sizeof buf - 1 - got);
     if (r <= 0) return;
-    if (!got) first_byte = plat_us();
     got += r;
     buf[got] = 0;
     end = strstr(buf, "\r\n\r\n");
@@ -59,7 +57,7 @@ static void http(int c) {
   long len = -1;  // no Content-Length (e.g. chunked) -> rejected as a wrong size
   for (char *l = strstr(buf, "\r\n"); l && l < end; l = strstr(l + 2, "\r\n"))
     if (!strncasecmp(l + 2, "Content-Length:", 15)) len = strtol(l + 17, NULL, 10);
-  const uint64_t received = plat_us();
+  const uint64_t received = plat_us();  // handler entry = headers parsed (as ESP-IDF: the first byte is not visible)
   const char *body = end + 4;
   const size_t have = got - (size_t)(body - buf);
   s_last = plat_ms();
@@ -74,9 +72,9 @@ static void http(int c) {
       n += r;
     }
     sim_label = "http-image";
+    reply(c, 200, "text/plain", "ok\n");  // response first: the panel refresh is not part of `upload`
+    metric("upload", (plat_us() - received) / 1e3, "ms", "");
     app_image_commit(&s_app);
-    reply(c, 200, "text/plain", "ok\n");
-    metric("upload", (plat_us() - first_byte) / 1e3, "ms", "");
   } else if (!strncmp(buf, "GET /status ", 12)) {
     app_metrics_t m;
     metrics(&m);

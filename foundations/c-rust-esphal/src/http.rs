@@ -42,14 +42,14 @@ impl RequestHandlerService<()> for Image<'_, '_> {
             .is_ok();
         if ok {
             ui.app.show_back();
-            ui.refresh(Mode::Fast, "upload").await;
         }
         ui.note_http();
         drop(ui);
         let c = request.body_connection.finalize().await?;
         if ok {
             let sent = (StatusCode::OK, "ok\n").write_to(c, w).await;
-            bench::metric("upload", "", t.elapsed().as_micros() as u32);
+            bench::metric("upload", "", t.elapsed().as_micros() as u32); // response sent; the refresh below is not part of upload
+            self.0.lock().await.refresh(Mode::Fast, "upload").await;
             sent
         } else {
             (StatusCode::BAD_REQUEST, "short body\n")
