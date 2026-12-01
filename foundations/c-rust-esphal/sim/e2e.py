@@ -4,7 +4,7 @@ Run from the project root after `cargo build -p x3-sim --target aarch64-apple-da
 import json, os, pathlib, shutil, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-BIN = ROOT / "target/aarch64-apple-darwin/debug/x3-sim"
+BIN = pathlib.Path(os.environ["X3_SIM"]) if os.environ.get("X3_SIM") else ROOT / "target/aarch64-apple-darwin/debug/x3-sim"
 OUT = ROOT / "sim-out/e2e"
 PORT = "18080"
 URL = f"http://127.0.0.1:{PORT}"
