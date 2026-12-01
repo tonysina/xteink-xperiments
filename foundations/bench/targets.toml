@@ -1,0 +1,43 @@
+# Filled for bench run 1 from each build's BENCH-READY.md. Keys: cmd, cwd (relative to bench/), env, port, host, serial,
+# ready (substring of a line that means the console reads stdin; used when there is no HTTP to poll).
+# QEMU: both builds use the same patched binary and the same deterministic clock (-icount shift=3,sleep=off).
+# Arguments otherwise follow each build's own launcher (ab-hybrid: `idf.py qemu` + qemu-bench.sh; rust: tools/qemu.sh).
+# snapshot=on: QEMU writes to a temp overlay, never into the build directories.
+[idf.sim]
+cmd = ["../../../ab-hybrid/host/build/sim", "18080"]
+cwd = "results/simcwd-idf"  # sim writes sim-out/ into its cwd; keep it out of the build dir
+port = 18080
+[idf.qemu]
+cmd = ["../qemu-rust/target/qemu-obj/qemu-system-riscv32", "-M", "esp32c3",
+       "-drive", "file=build-qemu/qemu_flash.bin,if=mtd,format=raw,snapshot=on",
+       "-drive", "file=build-qemu/qemu_efuse.bin,if=none,format=raw,id=efuse,snapshot=on",
+       "-global", "driver=nvram.esp32c3.efuse,property=drive,value=efuse",
+       "-global", "driver=timer.esp32c3.timg,property=wdt_disable,value=true",
+       "-nographic", "-serial", "mon:stdio",
+       "-nic", "user,model=open_eth,hostfwd=tcp:127.0.0.1:18090-:80",
+       "-icount", "shift=3,sleep=off"]
+cwd = "../ab-hybrid"
+port = 18090
+ready = "open_eth got IP"
+[idf.device]
+placeholder = true
+host = "TODO-device-ip"
+serial = "/dev/cu.usbmodemTODO"
+port = 80
+[rust.sim]
+cmd = ["../../../c-rust-esphal/target/aarch64-apple-darwin/release/x3-sim", "18081"]
+cwd = "results/simcwd-rust"
+env = { SIM_IDLE_MS = "120000" }  # sim exits after this long with no input
+port = 18081
+[rust.qemu]
+cmd = ["../qemu-rust/target/qemu-obj/qemu-system-riscv32", "-nographic", "-machine", "esp32c3",
+       "-drive", "file=target/qemu/flash.bin,if=mtd,format=raw,snapshot=on",
+       "-serial", "mon:stdio",
+       "-icount", "shift=3,sleep=off"]
+cwd = "../c-rust-esphal"
+ready = "\"stage\":\"after_display\""
+[rust.device]
+placeholder = true
+host = "TODO-device-ip"
+serial = "/dev/cu.usbmodemTODO"
+port = 80

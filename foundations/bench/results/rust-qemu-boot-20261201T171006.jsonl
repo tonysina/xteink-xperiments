@@ -1,0 +1,71 @@
+{"type": "meta", "build": "rust", "env": "qemu", "scenario": "boot", "arg": null, "repeat": 5, "cmd": ["../qemu-rust/target/qemu-obj/qemu-system-riscv32", "-nographic", "-machine", "esp32c3", "-drive", "file=target/qemu/flash.bin,if=mtd,format=raw,snapshot=on", "-serial", "mon:stdio", "-icount", "shift=3,sleep=off"], "env_overrides": null, "git": {"head": "e33d7c2b261f1379b9cb31082c8a7150a6093fe2", "dirty": true}, "timestamp": "20261201T171006", "host": "Mac", "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O"}
+{"type": "m", "repeat": 0, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 0, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 0, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 0, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115424, "u": "B", "stage": "main", "t_ms": 17, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 0, "scenario": "boot", "m": {"m": "boot_first_frame", "v": 534, "u": "ms", "stage": "", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 0, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 0, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 0, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 0, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115280, "u": "B", "stage": "main", "t_ms": 535, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 0, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "scenario_end", "t_ms": 535, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 0, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "scenario_end", "t_ms": 535, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 0, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "scenario_end", "t_ms": 535, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 0, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115280, "u": "B", "stage": "main", "t_ms": 536, "env": "qemu", "build": "rust"}}
+{"type": "result", "repeat": 0, "scenario": "boot", "status": "ok", "reason": "", "bench": ["start snapshot", "end snapshot ok"], "metrics_endpoint": null}
+{"type": "m", "repeat": 1, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 1, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 1, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 1, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115424, "u": "B", "stage": "main", "t_ms": 17, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 1, "scenario": "boot", "m": {"m": "boot_first_frame", "v": 534, "u": "ms", "stage": "", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 1, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 1, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 1, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 1, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115280, "u": "B", "stage": "main", "t_ms": 535, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 1, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "scenario_end", "t_ms": 635, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 1, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "scenario_end", "t_ms": 635, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 1, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "scenario_end", "t_ms": 635, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 1, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115280, "u": "B", "stage": "main", "t_ms": 636, "env": "qemu", "build": "rust"}}
+{"type": "result", "repeat": 1, "scenario": "boot", "status": "ok", "reason": "", "bench": ["start snapshot", "end snapshot ok"], "metrics_endpoint": null}
+{"type": "m", "repeat": 2, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 2, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 2, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 2, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115424, "u": "B", "stage": "main", "t_ms": 17, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 2, "scenario": "boot", "m": {"m": "boot_first_frame", "v": 534, "u": "ms", "stage": "", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 2, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 2, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 2, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 2, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115280, "u": "B", "stage": "main", "t_ms": 535, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 2, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "scenario_end", "t_ms": 595, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 2, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "scenario_end", "t_ms": 595, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 2, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "scenario_end", "t_ms": 595, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 2, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115280, "u": "B", "stage": "main", "t_ms": 596, "env": "qemu", "build": "rust"}}
+{"type": "result", "repeat": 2, "scenario": "boot", "status": "ok", "reason": "", "bench": ["start snapshot", "end snapshot ok"], "metrics_endpoint": null}
+{"type": "m", "repeat": 3, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 3, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 3, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 3, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115424, "u": "B", "stage": "main", "t_ms": 17, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 3, "scenario": "boot", "m": {"m": "boot_first_frame", "v": 534, "u": "ms", "stage": "", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 3, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 3, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 3, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 3, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115280, "u": "B", "stage": "main", "t_ms": 535, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 3, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "scenario_end", "t_ms": 695, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 3, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "scenario_end", "t_ms": 695, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 3, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "scenario_end", "t_ms": 695, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 3, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115280, "u": "B", "stage": "main", "t_ms": 696, "env": "qemu", "build": "rust"}}
+{"type": "result", "repeat": 3, "scenario": "boot", "status": "ok", "reason": "", "bench": ["start snapshot", "end snapshot ok"], "metrics_endpoint": null}
+{"type": "m", "repeat": 4, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 4, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 4, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "boot", "t_ms": 16, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 4, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115424, "u": "B", "stage": "main", "t_ms": 17, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 4, "scenario": "boot", "m": {"m": "boot_first_frame", "v": 534, "u": "ms", "stage": "", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 4, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 4, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 4, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "after_display", "t_ms": 534, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 4, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115280, "u": "B", "stage": "main", "t_ms": 535, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 4, "scenario": "boot", "m": {"m": "heap_free", "v": 151548, "u": "B", "stage": "scenario_end", "t_ms": 695, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 4, "scenario": "boot", "m": {"m": "heap_min", "v": 151548, "u": "B", "stage": "scenario_end", "t_ms": 695, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 4, "scenario": "boot", "m": {"m": "heap_largest", "v": 86012, "u": "B", "stage": "scenario_end", "t_ms": 695, "env": "qemu", "build": "rust"}}
+{"type": "m", "repeat": 4, "scenario": "boot", "m": {"m": "stack_hwm", "v": 115280, "u": "B", "stage": "main", "t_ms": 696, "env": "qemu", "build": "rust"}}
+{"type": "result", "repeat": 4, "scenario": "boot", "status": "ok", "reason": "", "bench": ["start snapshot", "end snapshot ok"], "metrics_endpoint": null}

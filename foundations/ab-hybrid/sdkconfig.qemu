@@ -1,0 +1,4 @@
+# QEMU-only overlay: QEMU emulates UART0, not USB-Serial-JTAG.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+# QEMU-only: OpenCores Ethernet MAC (-nic user,model=open_eth) so the HTTP server runs in QEMU.
+CONFIG_ETH_USE_OPENETH=y

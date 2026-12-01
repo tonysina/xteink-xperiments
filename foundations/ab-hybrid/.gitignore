@@ -1,0 +1,9 @@
+.toolchain/
+build/
+sdkconfig.old
+managed_components/
+build-qemu/
+build.log
+*.log
+sim-out/
+host/build/

@@ -1,0 +1,1 @@
+rust: ../qemu-rust/target/qemu-obj/qemu-system-riscv32 -nographic -machine esp32c3 -drive file=target/qemu/flash.bin,if=mtd,format=raw,snapshot=on -serial mon:stdio -icount shift=3,sleep=off
