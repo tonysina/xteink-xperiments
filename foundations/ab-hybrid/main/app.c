@@ -74,8 +74,11 @@ uint8_t *app_image_target(app_t *a) { return a->fb[!a->cur]; }
 
 void app_image_commit(app_t *a) {
   a->cur = !a->cur;
+  a->back_bad = false;  // the back buffer is now the previous, complete image
   show(a, X3_REFRESH_FAST);
 }
+
+void app_image_abort(app_t *a) { a->back_bad = true; }
 
 void fb_invert(uint8_t *fb) {
   for (size_t i = 0; i < X3_FB_BYTES; i++) fb[i] = (uint8_t)~fb[i];
@@ -86,7 +89,11 @@ void app_button(app_t *a, int btn) {
     case BTN_CONFIRM: show(a, X3_REFRESH_FULL); break;  // clears ghosting
     case BTN_BACK: fb_invert(a->fb[a->cur]); show(a, X3_REFRESH_FAST); break;
     case BTN_LEFT:
-    case BTN_RIGHT: a->cur = !a->cur; show(a, X3_REFRESH_FAST); break;
+    case BTN_RIGHT:
+      if (a->back_bad) printf("[app] previous image lost to a failed upload; showing current\n");
+      else a->cur = !a->cur;
+      show(a, X3_REFRESH_FAST);
+      break;
     default: break;
   }
 }

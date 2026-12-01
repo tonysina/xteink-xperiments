@@ -40,8 +40,11 @@ impl RequestHandlerService<()> for Image<'_, '_> {
             .read_exact(ui.app.back())
             .await
             .is_ok();
+        // Rule: the body lands in the back buffer (no RAM for a third); a broken-off body marks it invalid.
         if ok {
             ui.app.show_back();
+        } else {
+            ui.app.back_failed();
         }
         ui.note_http();
         drop(ui);

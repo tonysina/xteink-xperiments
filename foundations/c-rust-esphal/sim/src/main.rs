@@ -115,6 +115,7 @@ fn handle(stream: TcpStream, sim: &Mutex<Sim>) -> std::io::Result<()> {
             };
             let mut s = sim.lock().unwrap();
             if r.read_exact(&mut s.app.back()[..n]).is_err() {
+                s.app.back_failed();
                 drop(s);
                 respond(&mut w, "400 Bad Request", "{\"error\":\"short body\"}");
                 return Ok(());

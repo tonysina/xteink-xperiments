@@ -63,13 +63,14 @@ static esp_err_t post_image(httpd_req_t *req) {
     return ESP_OK;
   }
   app_t *a = app_lock();
-  // shortcut: received straight into the previous-image buffer (no RAM for a third); a failed upload corrupts that image.
+  // Rule: the body lands in the back buffer (no RAM for a third); a broken-off body marks it invalid (app_image_abort).
   uint8_t *dst = app_image_target(a);
   size_t got = 0;
   while (got < X3_FB_BYTES) {
     const int r = httpd_req_recv(req, (char *)dst + got, X3_FB_BYTES - got);
     if (r == HTTPD_SOCK_ERR_TIMEOUT) continue;
     if (r <= 0) {
+      app_image_abort(a);
       app_unlock();
       return ESP_FAIL;  // closes the connection
     }

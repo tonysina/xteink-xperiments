@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """End-to-end sim test: boot, curl uploads (good + bad), /status, buttons, BLE text, idle sleep.
 Run from the project root after `cargo build -p x3-sim --target aarch64-apple-darwin`."""
-import json, os, pathlib, shutil, subprocess, sys, time
+import json, os, pathlib, shutil, socket, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BIN = pathlib.Path(os.environ["X3_SIM"]) if os.environ.get("X3_SIM") else ROOT / "target/aarch64-apple-darwin/debug/x3-sim"
 OUT = ROOT / "sim-out/e2e"
-PORT = "18080"
+PORT = os.environ.get("PORT", "18080")
 URL = f"http://127.0.0.1:{PORT}"
 W, H, N = 792, 528, 52272
 
@@ -70,6 +70,18 @@ check("left shows previous (splash)", left == splash)
 check("BLE text drawn, bottom rows white", text != splash and all(b == 0xFF for b in text[-99 * 40:]))
 check("confirm = full refresh of same image", full == text and names[5].endswith("-full.pbm"))
 check("modes: splash full, upload fast", names[0] == "01-splash-full.pbm" and names[1] == "02-http-image-fast.pbm" and len(names) == 6)
+# Issue #10: good upload, then one that breaks off after half the body, then left (shows the back buffer):
+# the previous image is gone, so left must refresh the current one and never show the partial body.
+image2 = image[::-1]; img2 = OUT / "upload2.bin"; img2.write_bytes(image2)
+check("second POST /image -> 200", curl("--data-binary", f"@{img2}", f"{URL}/image")[0] == 200)
+wait_for(lambda: len(frames()) >= 7, "second upload frame")
+with socket.create_connection(("127.0.0.1", int(PORT))) as s:
+    s.sendall(b"POST /image HTTP/1.1\r\nHost: x\r\nContent-Length: 52272\r\n\r\n" + bytes(N // 2))
+time.sleep(0.3)
+send("btn left", 8)
+f = frames()
+check("broken-off upload: left keeps the current image", frame(f[6]) == image2 and frame(f[7]) == image2
+      and f[7].name.endswith("btn-left-fast.pbm"))
 for line in ["bench render 2", "bench snapshot", "bench wifi-drop", "bench nope", "bench idle"]:
     sim.stdin.write(line + "\n"); sim.stdin.flush()
 time.sleep(0.3)

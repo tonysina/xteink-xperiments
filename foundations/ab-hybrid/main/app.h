@@ -23,6 +23,7 @@ typedef struct {  // values the platform measures; the app only formats them
 typedef struct {
   uint8_t *fb[2];  // current and previous image
   int cur;
+  bool back_bad;  // back buffer holds a broken-off upload: never shown or swapped in
   const char *panel, *build;
   uint32_t boot_heap;  // shown on the splash
   const char *last_kind;  // "full" / "fast" / "none"
@@ -36,6 +37,7 @@ void app_free(app_t *a);
 int app_image_check(long content_len);       // 200 when the body size is right, else 400
 uint8_t *app_image_target(app_t *a);         // buffer to receive an upload (the previous image)
 void app_image_commit(app_t *a);             // makes the received buffer current, fast refresh
+void app_image_abort(app_t *a);              // upload body broke off: marks the back buffer invalid
 void app_button(app_t *a, int btn);          // confirm/back/left/right actions
 void app_text(app_t *a, const char *utf8, size_t len);  // BLE text -> new image, fast refresh
 void app_draw_splash(const app_t *a, uint8_t *fb);           // no panel I/O
