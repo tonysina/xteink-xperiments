@@ -68,7 +68,7 @@ static void http(int c) {
     memcpy(dst, body, n);
     while (n < X3_FB_BYTES) {
       const ssize_t r = read(c, dst + n, X3_FB_BYTES - n);
-      if (r <= 0) return;  // client went away: like the device, the previous image is now partial
+      if (r <= 0) return app_image_abort(&s_app);  // client went away: the back buffer is partial
       n += r;
     }
     sim_label = "http-image";

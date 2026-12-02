@@ -42,6 +42,7 @@ pub fn check_upload(len: usize) -> Result<(), ()> {
 pub struct App<'a> {
     frames: [&'a mut [u8; BYTES]; 2],
     cur: usize,
+    back_bad: bool, // back buffer holds a broken-off upload: never shown or swapped in
 }
 
 impl<'a> App<'a> {
@@ -49,6 +50,7 @@ impl<'a> App<'a> {
         Self {
             frames: [a, b],
             cur: 0,
+            back_bad: false,
         }
     }
     pub fn current(&self) -> &[u8; BYTES] {
@@ -60,6 +62,11 @@ impl<'a> App<'a> {
     }
     pub fn show_back(&mut self) {
         self.cur ^= 1;
+        self.back_bad = false; // the back buffer is now the previous, complete image
+    }
+    /// An upload broke off mid-body: the back buffer is partial, so Left/Right keep the current image.
+    pub fn back_failed(&mut self) {
+        self.back_bad = true;
     }
     pub fn invert(&mut self) {
         self.frames[self.cur].iter_mut().for_each(|b| *b = !*b);
@@ -72,7 +79,9 @@ impl<'a> App<'a> {
                 Mode::Fast
             }
             Button::Left | Button::Right => {
-                self.show_back();
+                if !self.back_bad {
+                    self.show_back();
+                }
                 Mode::Fast
             }
         }
@@ -326,6 +335,24 @@ mod tests {
         assert_eq!(a.current()[0], 0x55);
         assert_eq!(a.on_button(Button::Confirm), Mode::Full);
         assert_eq!(a.current()[0], 0x55);
+    }
+
+    /// Issue #10: a broken-off upload is never shown; the next good upload clears the mark.
+    #[test]
+    fn failed_upload() {
+        let mut a = app();
+        a.back().fill(0xaa);
+        a.show_back();
+        a.back()[..BYTES / 2].fill(0x00); // half a body, then the client went away
+        a.back_failed();
+        assert_eq!(a.on_button(Button::Left), Mode::Fast);
+        assert!(a.current().iter().all(|&b| b == 0xaa));
+        a.on_button(Button::Right);
+        assert!(a.current().iter().all(|&b| b == 0xaa));
+        a.back().fill(0x55); // next good upload
+        a.show_back();
+        a.on_button(Button::Left); // swaps again: previous is the complete 0xaa image
+        assert!(a.current().iter().all(|&b| b == 0xaa));
     }
 
     /// Writes the contract render-text frame as PBM P4 (1 = black), the ESP-IDF host sim format,

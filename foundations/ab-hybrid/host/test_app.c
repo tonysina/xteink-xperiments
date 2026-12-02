@@ -44,6 +44,27 @@ static void test_invert_swap(void) {
   app_free(&a);
 }
 
+// Issue #10: a broken-off upload must never be shown; the next good upload clears the mark.
+static void test_failed_upload(void) {
+  app_t a;
+  assert(app_init(&a, "test", "SIM", 0));
+  uint8_t *good = app_image_target(&a);
+  memset(good, 0xAA, X3_FB_BYTES);
+  app_image_commit(&a);
+  uint8_t *back = app_image_target(&a);  // the splash
+  memset(back, 0x00, X3_FB_BYTES / 2);   // half a body, then the client went away
+  app_image_abort(&a);
+  app_button(&a, BTN_LEFT);
+  assert(a.fb[a.cur] == good && good[0] == 0xAA && !strcmp(a.last_kind, "fast"));
+  app_button(&a, BTN_RIGHT);
+  assert(a.fb[a.cur] == good);
+  memset(app_image_target(&a), 0x55, X3_FB_BYTES);  // next good upload
+  app_image_commit(&a);
+  app_button(&a, BTN_LEFT);  // swaps again: previous is the complete 0xAA image
+  assert(a.fb[a.cur] == good && !a.back_bad);
+  app_free(&a);
+}
+
 static void test_text_layout(void) {
   char r[20][64];
   assert(text_layout("hello world", 11, 5, 10, r) == 2 && !strcmp(r[0], "hello") && !strcmp(r[1], "world"));
@@ -131,6 +152,7 @@ int main(void) {
   mkdir(sim_out_dir, 0755);
   test_image_check();
   test_invert_swap();
+  test_failed_upload();
   test_text_layout();
   test_buttons();
   test_status_json();
