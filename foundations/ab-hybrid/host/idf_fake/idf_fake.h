@@ -54,4 +54,9 @@ void spi_device_release_bus(spi_device_handle_t h);
 esp_err_t spi_device_polling_transmit(spi_device_handle_t h, spi_transaction_t* t);
 
 #define MALLOC_CAP_DMA 8
-static inline void* heap_caps_malloc(size_t n, uint32_t caps) { return (void)caps, malloc(n); }
+// Device: EpdBus::begin runs once per boot and never frees its bounce buffer. The test makes several buses,
+// so the fake hands out one static buffer instead of leaking a malloc per bus (LeakSanitizer on Linux).
+static inline void* heap_caps_malloc(size_t n, uint32_t caps) {
+  static unsigned char buf[8192];
+  return (void)caps, n <= sizeof buf ? buf : nullptr;
+}
