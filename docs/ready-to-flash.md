@@ -13,28 +13,28 @@ Passing every item does not mean the unit is safe to flash.
 | # | Item | Why | How to check | Status |
 |---|---|---|---|---|
 | 1 | HTTP wrong-size upload is rejected (sim) | A bad image must not reach the panel. | Run the sim e2e script. | done: `foundations/ab-hybrid/host/e2e.sh:27`; `foundations/c-rust-esphal/sim/e2e.py:49` (POST /image 200 case; wrong-size case not re-run) |
-| 2 | HTTP on the real server: wrong size, slow upload, 20 uploads, no heap loss | The sim uses host sockets, not the device server. | Upload on a devkit or QEMU open_eth. Read heap after each run. | open (BAKEOFF §7 item 3) |
+| 2 | HTTP on the real server: wrong size, slow upload, 20 uploads, no heap loss | The sim uses host sockets, not the device server. | Upload on a devkit or QEMU open_eth. Read heap after each run. | ESP-IDF done 2026-12-02 (see Device results); Rust open |
 | 3 | QEMU reaches the splash and logs heap | Proves the boot path with radios stubbed. | Run the QEMU script. Read `@M heap_free` lines. | done: `foundations/ab-hybrid/qemu-bench.log`; `foundations/c-rust-esphal/BENCH-READY.md` §1 |
-| 4 | Heap after WiFi, BLE and HTTP: at least 40 KB (ESP-IDF), 20 KB (Rust) | Radios use RAM that QEMU does not model. | Read `heap_*` at `after_wifi`, `after_ble`, `after_http`. | open (#4) |
-| 5 | BLE writes of 20, 180 and 200 bytes reach app text | MTU negotiation and ATT long writes are unverified. | Write from a phone. Check `ble_write`. | open (#5) |
-| 6 | WiFi drop and reconnect | Radio recovery is unmeasured. | Run `bench wifi-drop` on the device. | on device (#5) |
-| 7 | Full 16 MB flash backup is taken | It is the only way back after a bad flash. | Read the full flash to a file. | on device |
-| 8 | Backup SHA-256 is verified | A corrupt backup is not a backup. | Hash the file. Read flash again and compare hashes. | on device |
-| 9 | Restore is proven on this unit | An untested restore may fail when needed. | Write the backup back. Boot. Check the splash. | on device |
-| 10 | Recovery plan is agreed by the user | BAKEOFF §7 item 5: the plan is not written here. | The user confirms the plan in writing. | open |
+| 4 | Heap after WiFi, BLE and HTTP: at least 40 KB (ESP-IDF), 20 KB (Rust) | Radios use RAM that QEMU does not model. | Read `heap_*` at `after_wifi`, `after_ble`, `after_http`. | ESP-IDF done 2026-12-02 (see Device results); Rust open |
+| 5 | BLE writes of 20, 180 and 200 bytes reach app text | MTU negotiation and ATT long writes are unverified. | Write from a phone. Check `ble_write`. | ESP-IDF done 2026-12-02 (see Device results); Rust open |
+| 6 | WiFi drop and reconnect | Radio recovery is unmeasured. | Run `bench wifi-drop` on the device. | ESP-IDF done 2026-12-02 (see Device results); Rust open |
+| 7 | Full 16 MB flash backup is taken | It is the only way back after a bad flash. | Read the full flash to a file. | done 2026-12-02: `backups/x3_interleaf_20261202-1202_b.bin` (Interleaf, gitignored; not committed) |
+| 8 | Backup SHA-256 is verified | A corrupt backup is not a backup. | Hash the file. Read flash again and compare hashes. | done 2026-12-02: reads A and B differ only in sector 0x00b000 (`nvs`, written by Interleaf at boot between reads); all other sectors match. Hashes in `backups/x3_interleaf_20261202-1202.sha256` |
+| 9 | Restore is proven on this unit | An untested restore may fail when needed. | Write the backup back. Boot. Check the splash. | done 2026-12-02: `esptool write-flash 0x0` of read B, hash verified; serial shows app loaded from 0x10000 and panel refreshes |
+| 10 | Recovery plan is agreed by the user | BAKEOFF §7 item 5. | The user confirms `docs/recovery.md` in writing. | done 2026-12-02: user approved `docs/recovery.md` |
 | 11 | Credentials come from build env only | No secret may sit in source. | Search source for literal passwords. Set `X3_WIFI_PASS` at build. | done: `foundations/ab-hybrid/main/CMakeLists.txt:12`; `foundations/ab-hybrid/main/net.c:2`; `foundations/c-rust-esphal/src/radios.rs:27` |
 
-Count: done 3, open 4, on device 4 (11 items).
+Count: done 7, open 3, on device 1 (11 items).
 
 ## ESP-IDF hybrid (`foundations/ab-hybrid`)
 
 | # | Item | Why | How to check | Status |
 |---|---|---|---|---|
 | 1 | Byte-stream test of native `EpdBus` against the freeink bus | The new bus framing has never run. | Host test with a recording GPIO/SPI fake. Compare (DC, CS, byte) for begin, FULL, FAST and deepSleep. | done: PR #52, `foundations/ab-hybrid/host/test_epdbus.cpp` matches `c-rust-esphal/fidelity/expected/*.txt` byte for byte (159 + 104 lines) and checks freeink's CS/DC/reset/BUSY rules |
-| 2 | BUSY-wait gap | Native bus polls BUSY with a 1 s window. Freeink's own `EpdBus.cpp` (not vendored) waits on a BUSY interrupt with a 20 ms window. | Compare refresh wait timing on device. Add the ISR if CPU or power matters. | open (`native/bus/EpdBus.h:54`; `native/EpdBus.cpp:121-126`; freeink 20 ms not found in vendored source) |
+| 2 | BUSY-wait gap | Native bus polls BUSY with a 1 s window. Freeink's own `EpdBus.cpp` (not vendored) waits on a BUSY interrupt with a 20 ms window. | Compare refresh wait timing on device. Add the ISR if CPU or power matters. | done 2026-12-02: all waits complete (PON 127 ms, DRF 423 ms avg / 934 ms max, POF 52 ms); the 1 s limit is only for the BUSY edge, completion has 30 s; polling yields with `delayMs(1)`. ISR not needed for function; power effect unmeasured |
 | 3 | I2C timeouts | A stuck sensor must not block the main loop. | Hold the bus. Check the read returns an error in 50 ms. | open (`main/periph.c:17` sets 50 ms; no test run) |
 | 4 | Failed upload keeps the previous image | A rejected body must not show a partial frame. | Send a broken upload. Check the old image stays. | done: PR #53, `back_bad` flag in `main/app.c`; `host/test_app.c` test_failed_upload, `host/e2e.sh` broken-upload step |
-| 5 | Panel detect: inconclusive probe defaults to UC8253 | A wrong driver draws a wrong image. | Read the VER result on the device. | on device |
+| 5 | Panel detect: inconclusive probe defaults to UC8253 | A wrong driver draws a wrong image. | Read the VER result on the device. | done 2026-12-02: VER reads `FF FF FF` (probe inconclusive) and the default UC8253 is correct for this unit (Interleaf also caches UC8253). Detection itself does not work on this unit |
 | 6 | Clean build, 0 warnings | Baseline for the image. | `idf.py build`. | done: `foundations/ab-hybrid/BENCH-READY.md` §3 |
 
 Count: done 3, open 2, on device 1 (6 items).
@@ -54,6 +54,58 @@ Count: done 3, open 2, on device 1 (6 items).
 | 9 | Unknown panel ID runs headless; floating SDA selects UC8253 | A wrong panel path. | Read the panel ID on the device. | on device |
 
 Count: done 2, open 5, on device 2 (9 items).
+
+## Unit record (2026-12-02)
+
+- ESP32-C3 (QFN32) rev v0.4, 16 MB flash (manufacturer 0x85, device 0x2018).
+- eFuses: secure boot off, flash encryption off, download mode and USB-Serial-JTAG enabled. Full dump: `backups/x3_efuse_20261202.txt`.
+- Running firmware at backup: Interleaf. Partitions: nvs 0x9000, otadata 0xe000, app0 0x10000 (8 MB), fonts 0x810000, spiffs 0xfb0000, coredump 0xff0000.
+- Interleaf reports panel `UC8253` (cached detect).
+- Before any esptool command, check that no other process holds the port: `lsof /dev/cu.usbmodem*`. A running serial capture makes esptool fail just after "Connected".
+
+## Device results: ESP-IDF hybrid (2026-12-02)
+
+Unit as in the Unit record. Final build: `e7606ca` plus the fixes below. Logs: `backups/ab-hybrid_device_*_20261202.log` (gitignored).
+
+Fixes made on the device:
+1. RAM: 6.9 KB free after BLE init, and WiFi auth failed for lack of memory (`m f auth`). `sdkconfig.defaults` now trims the BLE controller and NimBLE (no BLE 5 extended advertising, no scanning, 2 controller roles, smaller buffers), turns off SoftAP, runs the BT controller and PHY from flash, and caps WiFi dynamic RX buffers at 8.
+2. HTTP: a stalled upload held the app lock forever (`HTTPD_SOCK_ERR_TIMEOUT` then `continue`). It now drops after 3 s with no data (`recv_wait_timeout = 3`).
+3. Temperature: the RTC reads `0x80` (-128 C). Readings outside -40..85 C now report `null`.
+4. Buttons: the main loop polled buttons between refreshes, so a press during a 0.65–2.4 s refresh was lost. A 20 ms button task now collects presses (`main/main.c`, with a `shortcut:` note on repeated presses). Each press logs `[btn] down=… adc1=… adc2=…`.
+
+| Check | Result |
+|---|---|
+| Heap (target 40 KB) | after BLE 52.9 KB, after WiFi 51.1 KB (47.6 KB with the button task), steady under HTTP 49.2 KB; lowest seen 38.2 KB during uploads |
+| HTTP | good 200 (0.39 s); wrong size 400; slow 26 s upload 200; stall dropped after 3.2 s; 20 uploads 200, no heap loss |
+| Failed upload | no refresh after the two aborted bodies: the old image stays |
+| BLE | MTU 247; 20, 180 and 200 B accepted; 201 B rejected (Invalid Attribute Value Length); write to frame 7–19 ms |
+| WiFi | connects in 2.7 s; `bench wifi-drop` reconnect 2.1 s |
+| Display | full refresh 2.09 s, fast 0.65 s; the first fast refresh after boot takes 2.43 s; render 1.2–3.0 ms |
+| Boot | first frame 2.37 s after `app_main` |
+| Buttons (7) | front 1–4 = Back/Confirm/Left/Right, adc1 ≈ 3672 / 2809 / 1555 / 4; rockers = Up/Down, adc2 ≈ 2319 / 5 (decoded, not used by the app); Power on GPIO3. 12 quick presses (220–580 ms apart, during refreshes) gave 12 refreshes |
+| Sleep / wake | idle sleep after 5 min and Power-button sleep both work; Power wakes and the app boots to the splash. Wake cause not captured (USB returns after the early boot lines) |
+| Not tested | I2C hold-the-bus (needs a wire on SDA); sleep current (needs a meter) |
+
+## Device results: Rust esp-hal (2026-12-02, in progress)
+
+Flashed with `espflash flash` (bootloader, partition table, app). Logs: `backups/rust_device_*_20261202.log` (gitignored).
+
+| Check | Result |
+|---|---|
+| Heap (target 20 KB) | after BLE 78.7 KB, after WiFi 77.8 KB, lowest 73.6 KB |
+| Main stack | 4.2 KB unused after WiFi (`stack_hwm`) |
+| BLE | `X3-C`: MTU 247; 20, 180 and 200 B accepted; 201 B rejected; write to frame 2–4 ms |
+| Display | full refresh 1.87 s, fast 0.48 s; the first fast refresh after boot takes 2.08 s; render 0.9–4.7 ms |
+| Boot | first frame 312 ms after `esp_hal::init` (fixed: it read the timer before init and logged 4291230 ms) |
+| WiFi | **open, blocking**: see below |
+| IMU | QMI8658 raw accel `[32767, 32767, 17659]`: X and Y saturated; not investigated |
+
+WiFi (blocking all HTTP checks): the Rust build associates (often after several `AuthenticationExpired` failures, up to ~40 s) and gets a DHCP address, but no unicast frame it sends reaches the Mac. A driver wrapper (kept outside the repo) showed: received frames reach the stack, including TCP SYNs addressed to the X3; the stack sends correct SYN-ACKs (MACs, IP and TCP checksums verified on the Mac); the Mac never receives them. Broadcast frames (DHCP, ARP requests) do arrive. ESP-IDF on the same unit, network and access points works. Ruled out: BLE coexistence (also with `coex` compiled out), WiFi power save (`None` and `Minimum`), TX power (esp-radio default 5 dBm and 15 dBm), access point choice (all-channel scan), the stack not being polled. Not answering ping is expected: embassy-net builds smoltcp without `auto-icmp-echo-reply`. Later the same day:
+- Mac packet capture: a unicast ARP reply from the X3 arrives; no SYN-ACK ever arrives.
+- TX counters in a vendored esp-radio (`wifi-diag` feature, `checkpoints/rust-wifi-tx-diag.md`): the blob accepts every frame (0 errors), but 50–70 % of TX-done callbacks report no ACK, on esp-radio 1.0.0-beta.1 and on 0.18.0 (esp-phy 0.3/0.2, esp-wifi-sys 0.3/0.2). 802.11b/g only: same.
+- Same counter on the ESP-IDF build (temporary `esp_wifi_set_tx_done_cb`): **1005 TX done, 0 no-ACK**, all HTTP passes.
+- So the Rust stack's radio fails at the physical layer on this unit; the cause is in something both esp-radio versions share and ESP-IDF does not (PHY/RF init, clock setup). Not yet isolated.
+- The port to esp-radio 0.18 (esp-hal 1.1.2, esp-rtos 0.3.0, `checkpoints/rust-esp-radio-018.md`) is kept. It exposed a stack overflow on the first device HTTP request (request bytes in the trap registers); the main heap arena went from 84 KB to 72 KB, giving the stack 31.5 KB, and the crash is gone.
 
 ## First session order
 
