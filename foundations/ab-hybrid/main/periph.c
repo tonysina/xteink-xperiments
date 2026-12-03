@@ -2,6 +2,8 @@
 // Register maps follow freeink-sdk BatteryMonitor/Rtc/Imu/InputManager and the datasheets.
 #include "periph.h"
 
+#include <math.h>
+
 #include "board.h"
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
@@ -77,6 +79,8 @@ esp_err_t ds3231_read(struct tm *t, float *temp_c) {
   };
   ESP_RETURN_ON_ERROR(rd(s_rtc, 0x11, tr, 2), TAG, "temp");
   *temp_c = (int8_t)tr[0] + (tr[1] >> 6) * 0.25f;
+  // The X3 unit (2026-12-02) reads 0x80 = -128 C here; DS3231 spec is -40..85, so outside that is "no reading".
+  if (*temp_c < -40.0f || *temp_c > 85.0f) *temp_c = NAN;
   return ESP_OK;
 }
 

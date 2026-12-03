@@ -68,8 +68,7 @@ static esp_err_t post_image(httpd_req_t *req) {
   size_t got = 0;
   while (got < X3_FB_BYTES) {
     const int r = httpd_req_recv(req, (char *)dst + got, X3_FB_BYTES - got);
-    if (r == HTTPD_SOCK_ERR_TIMEOUT) continue;
-    if (r <= 0) {
+    if (r <= 0) {  // closed, error, or no data for recv_wait_timeout: a stalled client must not hold the app lock
       app_image_abort(a);
       app_unlock();
       return ESP_FAIL;  // closes the connection
@@ -114,6 +113,7 @@ static void http_start(void) {
   httpd_config_t hc = HTTPD_DEFAULT_CONFIG();
   hc.stack_size = 6144;     // display refresh runs inside the handler
   hc.max_open_sockets = 4;  // parity: 4 sockets for the HTTP server
+  hc.recv_wait_timeout = 3; // parity with the Rust build: drop an upload after 3 s with no data
   httpd_handle_t srv;
   ESP_ERROR_CHECK(httpd_start(&srv, &hc));
   const httpd_uri_t uris[] = {{.uri = "/image", .method = HTTP_POST, .handler = post_image},

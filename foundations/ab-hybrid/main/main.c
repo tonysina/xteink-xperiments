@@ -91,6 +91,24 @@ void metrics_mark(int which) {
   plat_snapshot(which == MARK_WIFI ? "after_wifi" : which == MARK_BLE ? "after_ble" : "after_http");
 }
 
+// Device 2026-12-02: polling in the main loop lost presses made during a 0.65-2 s refresh; this task keeps sampling.
+// shortcut: one bit per button, so repeats of one button within a refresh count once and order is BTN_* order;
+// use a FreeRTOS queue if fast repeated presses (e.g. page flipping) must all count.
+static volatile uint8_t s_btn_down;  // press edges (BTN_* bits) not yet handled by the main loop
+static void button_task(void *arg) {
+  uint8_t prev = 0;
+  for (;;) {
+    int raw[2];
+    const uint8_t now = buttons_read(raw), down = now & ~prev;
+    prev = now;
+    if (down) {
+      __atomic_fetch_or(&s_btn_down, down, __ATOMIC_RELAXED);
+      ESP_LOGI(TAG, "[btn] down=0x%02x adc1=%d adc2=%d", down, raw[0], raw[1]);
+    }
+    vTaskDelay(pdMS_TO_TICKS(20));
+  }
+}
+
 static void console_task(void *arg) {  // "bench ..." lines from the serial console, run by the main task
   char line[sizeof s_cmd];
 #ifdef X3_QEMU
@@ -184,11 +202,10 @@ void app_main(void) {
 #endif
 
   app_touch();
-  uint8_t prev = 0;
+  xTaskCreate(button_task, "buttons", 3072, NULL, 5, NULL);
   for (int tick = 0;; tick++) {
     vTaskDelay(pdMS_TO_TICKS(20));
-    const uint8_t now = buttons_read(NULL), down = now & ~prev;
-    prev = now;
+    const uint8_t down = __atomic_exchange_n(&s_btn_down, 0, __ATOMIC_RELAXED);
     if (down) app_touch();
     if (down & (1 << BTN_POWER)) go_to_sleep("power button", false);
     for (int b = BTN_BACK; b <= BTN_RIGHT; b++)

@@ -27,7 +27,8 @@ CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y
 
 # --- WiFi buffers (defaults: static RX 10, dynamic RX 32, dynamic TX 32, AMPDU on)
 CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=4
-CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=16
+# device: 16 dynamic RX buffers let an upload burst take min free heap to 2 KB
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=8
 CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=16
 CONFIG_ESP_WIFI_AMPDU_TX_ENABLED=n
 CONFIG_ESP_WIFI_RX_BA_WIN=4
@@ -42,3 +43,18 @@ CONFIG_MBEDTLS_DYNAMIC_FREE_CONFIG_DATA=y
 CONFIG_MBEDTLS_DYNAMIC_FREE_CA_CERT=y
 CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN=y
 CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=4096
+
+# --- RAM fit with WiFi + BLE together (device 2026-12-02: 6.9 KB free after BLE init, WiFi auth failed for lack of memory)
+# The app is a single-connection peripheral: no scanning, no BLE 5 extended advertising, 2 controller roles.
+CONFIG_BT_NIMBLE_50_FEATURE_SUPPORT=n
+CONFIG_BT_CTRL_BLE_MAX_ACT=2
+CONFIG_BT_CTRL_BLE_SCAN=n
+CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT=8
+CONFIG_BT_NIMBLE_MSYS_2_BLOCK_COUNT=8
+CONFIG_BT_NIMBLE_ACL_BUF_COUNT=8
+CONFIG_BT_NIMBLE_HCI_EVT_HI_BUF_COUNT=8
+CONFIG_ESP_WIFI_SOFTAP_SUPPORT=n
+# IRAM shares SRAM with the heap. The BT controller and PHY run from flash; FreeRTOS, heap and log stay in IRAM
+# because IRAM ISRs call them while the flash cache is off.
+CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY=y
+CONFIG_ESP_PHY_IRAM_OPT=n
