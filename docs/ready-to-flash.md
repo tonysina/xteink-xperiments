@@ -106,6 +106,7 @@ WiFi (blocking all HTTP checks): the Rust build associates (often after several 
 - Same counter on the ESP-IDF build (temporary `esp_wifi_set_tx_done_cb`): **1005 TX done, 0 no-ACK**, all HTTP passes.
 - So the Rust stack's radio fails at the physical layer on this unit; the cause is in something both esp-radio versions share and ESP-IDF does not (PHY/RF init, clock setup). Not yet isolated.
 - The port to esp-radio 0.18 (esp-hal 1.1.2, esp-rtos 0.3.0, `checkpoints/rust-esp-radio-018.md`) is kept. It exposed a stack overflow on the first device HTTP request (request bytes in the trap registers); the main heap arena went from 84 KB to 72 KB, giving the stack 31.5 KB, and the crash is gone.
+- 2026-12-03: radio bring-up comparison with ESP-IDF (`docs/radio-diag/rust-radio-init-diff.md`) found the PHY blob, init data, BBPLL and clock gates identical, and three differences. Fix candidates for all three were linked and active (`phy-hooks`, `phy-track`, `rtc-dbias`; rtc 26 / dig 27 from eFuse): **10 of 19 no-ACK, HTTP fails**. A build that never reads the button ADC: **17 of 24 no-ACK**. None of these is the cause. Fallbacks: `foundations/ALTERNATIVES.md`.
 
 ## First session order
 
