@@ -5,6 +5,8 @@ mod bench;
 mod display;
 #[cfg(feature = "radio")]
 mod http;
+#[cfg(any(feature = "phy-hooks", feature = "phy-track", feature = "rtc-dbias"))]
+mod radio_fix;
 #[cfg(feature = "radio")]
 mod radios;
 mod sensors;
@@ -111,6 +113,8 @@ async fn main(_spawner: embassy_executor::Spawner) {
     #[cfg(feature = "qemu")]
     println!("[qemu] entered main");
     let mut p = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::_160MHz));
+    #[cfg(feature = "rtc-dbias")]
+    radio_fix::rtc_dbias();
     // boot_first_frame start (app_main entry on the ESP-IDF build). Read after esp_hal::init: before it, SYSTIMER
     // returned a value above the later reading and the device logged 4291230 ms (2026-12-02).
     let boot_us = bench::us();

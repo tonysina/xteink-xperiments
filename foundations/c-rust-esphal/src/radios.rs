@@ -100,17 +100,21 @@ pub async fn wifi_run(
             WIFI_UP.store(false, Ordering::Relaxed);
         }
     };
-    #[cfg(feature = "wifi-diag")]
-    let tx_diag = async {
-        loop {
-            Timer::after_secs(5).await;
-            esp_radio::wifi::print_tx_diagnostics();
-        }
+    let side = async {
+        let diag = async {
+            #[cfg(feature = "wifi-diag")]
+            loop {
+                Timer::after_secs(5).await;
+                esp_radio::wifi::print_tx_diagnostics();
+            }
+        };
+        let track = async {
+            #[cfg(feature = "phy-track")]
+            crate::radio_fix::phy_track().await;
+        };
+        join(diag, track).await;
     };
-    #[cfg(not(feature = "wifi-diag"))]
-    join(runner.run(), join(link, up)).await;
-    #[cfg(feature = "wifi-diag")]
-    join(runner.run(), join(link, join(up, tx_diag))).await;
+    join(runner.run(), join(link, join(up, side))).await;
 }
 
 #[gatt_server]
