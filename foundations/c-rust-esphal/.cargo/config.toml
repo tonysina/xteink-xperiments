@@ -5,5 +5,6 @@ target = "riscv32imc-unknown-none-elf"
 rustflags = ["-C", "force-frame-pointers", "-C", "link-arg=-Tlinkall.x"]
 
 [env]
-# Bench parity: MTU 1476 gives TCP MSS 1436 (MTU - 40), matching ESP-IDF CONFIG_LWIP_TCP_MSS.
-ESP_RADIO_CONFIG_WIFI_MTU = "1476"
+# Bench parity: TCP MSS 1436, matching ESP-IDF CONFIG_LWIP_TCP_MSS. This MTU is the Ethernet frame size
+# (embassy-net-driver Capabilities; smoltcp 0.13 ip_mtu = MTU - 14, MSS = ip_mtu - 20 - 20): 1490 - 54 = 1436.
+ESP_RADIO_CONFIG_WIFI_MTU = "1490"

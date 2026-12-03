@@ -8,19 +8,20 @@ publish = false
 members = ["core", "sim"]
 
 [dependencies]
-esp-hal = { version = "=1.2.3", features = ["esp32c3", "unstable"] }
-esp-rtos = { version = "=0.4.0", features = ["esp32c3", "embassy", "esp-alloc"] }
-esp-radio = { version = "=1.0.0-beta.1", features = ["esp32c3", "wifi", "ble", "coex", "unstable", "esp-alloc"], optional = true }
-esp-bootloader-esp-idf = { version = "=0.6.0", features = ["esp32c3"] }
-esp-alloc = { version = "=0.11.0", features = ["esp32c3", "alloc-hooks"] }
-esp-println = { version = "=0.18.0", default-features = false, features = ["esp32c3", "critical-section"] }
+esp-hal = { version = "=1.1.2", features = ["esp32c3", "unstable"] }
+esp-rtos = { version = "=0.3.0", features = ["esp32c3", "embassy", "esp-alloc"] }
+esp-radio = { version = "=0.18.0", features = ["esp32c3", "wifi", "ble", "coex", "unstable", "esp-alloc"], optional = true }
+esp-bootloader-esp-idf = { version = "=0.5.0", features = ["esp32c3"] }
+esp-alloc = { version = "=0.10.0", features = ["esp32c3", "alloc-hooks"] }
+esp-println = { version = "=0.17.0", default-features = false, features = ["esp32c3", "critical-section"] }
 embassy-executor = "=0.10.0"
 embassy-time = "=0.5.1"
 embassy-futures = "=0.1.2"
-trouble-host = { version = "=0.8.0", default-features = false, features = ["peripheral", "gatt", "derive", "default-packet-pool"], optional = true }
+trouble-host = { version = "=0.6.0", default-features = false, features = ["peripheral", "gatt", "derive", "default-packet-pool"], optional = true }
 embassy-net = { version = "=0.9.1", features = ["tcp", "dhcpv4", "medium-ethernet", "proto-ipv4"], optional = true }
 picoserve = { version = "=0.21.0", features = ["embassy"], optional = true }
 embassy-sync = "=0.8.0"
+embassy-sync-07 = { package = "embassy-sync", version = "=0.7.2", optional = true }
 heapless = "=0.9.4"
 x3-core = { path = "core" }
 static_cell = "=2.1.1"
@@ -33,7 +34,12 @@ default = ["log-usb", "radio"]
 log-usb = ["esp-println/jtag-serial"]
 qemu = ["esp-println/uart"]
 # WiFi, BLE and HTTP. Left out of the qemu build (no radio model), as the ESP-IDF hybrid does.
-radio = ["dep:esp-radio", "dep:trouble-host", "dep:embassy-net", "dep:picoserve", "esp-rtos/esp-radio"]
+radio = ["dep:esp-radio", "dep:trouble-host", "dep:embassy-sync-07", "dep:embassy-net", "dep:picoserve", "esp-rtos/esp-radio"]
+wifi-diag = ["radio", "esp-radio/wifi-diag"]
+
+# esp-radio 0.18.0 with TX diagnostics behind `wifi-diag` (vendor/esp-radio/src/wifi/mod.rs, tx_diag).
+[patch.crates-io]
+esp-radio = { path = "vendor/esp-radio" }
 
 [profile.release]
 opt-level = "s"
