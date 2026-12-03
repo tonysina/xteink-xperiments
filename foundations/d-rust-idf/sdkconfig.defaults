@@ -66,3 +66,11 @@ CONFIG_ESP_WIFI_SOFTAP_SUPPORT=n
 # because IRAM ISRs call them while the flash cache is off.
 CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY=y
 CONFIG_ESP_PHY_IRAM_OPT=n
+
+# --- Stage 2 RAM: the legacy I2C driver (esp-idf-hal I2cDriver) links the ring buffer for slave mode (~3.5 KB IRAM).
+# Master mode never calls it from the ISR; i2c.c refuses slave mode with an IRAM ISR when these are set.
+CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y
+CONFIG_RINGBUF_PLACE_ISR_FUNCTIONS_INTO_FLASH=y
+# The display SPI bus has no ESP_INTR_FLAG_IRAM (spi_common.c refuses that combination), and no IRAM ISR posts events.
+CONFIG_SPI_MASTER_ISR_IN_IRAM=n
+CONFIG_ESP_EVENT_POST_FROM_IRAM_ISR=n

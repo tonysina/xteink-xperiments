@@ -1,6 +1,6 @@
 use esp_idf_svc::hal::{
     delay::{Ets, FreeRtos},
-    gpio::{AnyIOPin, Gpio8, Gpio10, Input, Level, Output, PinDriver, Pull},
+    gpio::{AnyIOPin, Gpio10, Gpio8, Input, Level, Output, PinDriver, Pull},
     spi::{config, SpiSingleDeviceDriver, SPI2},
     task::block_on,
     units::Hertz,
@@ -10,15 +10,13 @@ use x3_core::{
     app::{self, App},
     board::{self, Panel, HEIGHT, STRIDE},
     epd::{Bus, Epd, Error, Mode, Plane},
-    metrics::Metrics,
 };
 
-use crate::{uptime_ms, uptime_us};
+use crate::bench::{metric, uptime_ms, uptime_us};
 
 pub struct Display {
     bus: EspBus,
     epd: Option<Epd>,
-    metrics: Metrics,
     pub panel_name: &'static str,
 }
 
@@ -57,24 +55,37 @@ impl Display {
             None::<AnyIOPin<'static>>,
             None::<AnyIOPin<'static>>,
             &config::DriverConfig::new(),
-            &config::Config::new().baudrate(Hertz(10_000_000)).write_only(true),
+            &config::Config::new()
+                .baudrate(Hertz(10_000_000))
+                .write_only(true),
         )?;
-        let mut bus = EspBus { spi, cs, dc, rst, busy };
+        let mut bus = EspBus {
+            spi,
+            cs,
+            dc,
+            rst,
+            busy,
+        };
         let mut epd = Epd::for_panel(&panel);
         if let Some(epd) = &mut epd {
             println!("[epd] begin {:?}", block_on(epd.begin(&mut bus)));
         }
 
-        Ok(Self { bus, epd, metrics: Metrics::new("rust-idf", "device"), panel_name })
+        Ok(Self {
+            bus,
+            epd,
+            panel_name,
+        })
     }
 
-    pub fn metric(&mut self, name: &'static str, stage: &'static str, us: u64) {
-        let mut line = app::Buf::<192>::new();
-        self.metrics.emit(&mut line, name, stage, us as u32, uptime_ms() as u32).unwrap();
-        println!("{}", line.as_str());
+    pub fn sleep(&mut self) -> Result<(), Error> {
+        match &mut self.epd {
+            Some(epd) => block_on(epd.sleep(&mut self.bus)),
+            None => Ok(()),
+        }
     }
 
-    pub fn refresh(&mut self, app: &App<'_>, mode: Mode, what: &str) -> Result<(), Error> {
+    pub fn refresh(&mut self, app: &App<'_>, mode: Mode, what: &str) -> (&'static str, u32) {
         let start = uptime_us();
         let result = match &mut self.epd {
             Some(epd) => block_on(epd.display(&mut self.bus, app.current(), mode)),
@@ -83,10 +94,10 @@ impl Display {
         let elapsed = uptime_us() - start;
         let mode = app::mode_name(mode);
         if self.epd.is_some() {
-            self.metric("refresh", mode, elapsed);
+            metric("refresh", mode, elapsed);
         }
         println!("[refresh] {what} {mode} {} ms {result:?}", elapsed / 1000);
-        result
+        (mode, (elapsed / 1000) as u32)
     }
 }
 

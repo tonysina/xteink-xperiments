@@ -132,6 +132,18 @@ Stage 1 (display + buttons, `x3-core` reused by path; 2026-12-03):
 | BLE | 20/180/200 B arrive; 201 B rejected with Invalid Attribute Value Length |
 | Buttons | 18 front presses → 18 refreshes, including quick pairs and triples during refreshes (FIFO queue); readings as the C build; rockers and Power detected |
 
+Final stage (sleep, sensors, `/status` and `/metrics`, bench commands, metrics; then RAM and sensor fixes; 2026-12-03):
+
+| Check | Result |
+|---|---|
+| Heap | steady 53.5–54 KB with WiFi + BLE + HTTP; minimum 43.2 KB during the upload suite (C build: 49 KB / 38 KB). Static SRAM 103,828 B |
+| HTTP | 3/3, suite 22 × 200, stalled upload dropped |
+| BLE | 20/180/200 B arrive; 201 B rejected with Invalid Attribute Value Length |
+| `bench` | `wifi-drop` reconnect 2.76 s (was 6.9 s with all-channel scan); `render 2` and `snapshot` ok |
+| Sensors | BQ27220 99 %, -47 mA at boot; DS3231 time ok, temperature null (as the C build); **QMI8658 still reads 32767 on all axes** with CTRL1..7 read back as written (open; no build reads it correctly yet) |
+| Sleep / wake | Power → deep sleep, Power → boot to splash, twice. Wake-cause line not captured (logged before USB reconnects). **Idle sleep after 5 min not yet tested on the device** |
+| Stacks unused | main 5.7 KB of 8 KB; esp_timer 3.9 KB; Tmr Svc 1.8 KB; IDLE 1.4 KB |
+
 ## First session order
 
 1. Get the user's explicit go-ahead. Do not start before it.
