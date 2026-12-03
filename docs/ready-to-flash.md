@@ -122,6 +122,16 @@ esp-idf-svc 0.54.2, ESP-IDF 5.5.6, NimBLE through esp-idf-svc, same RAM trims as
 
 Not yet comparable on equal terms: display driver, buttons and sensors are missing (estimated 10–15 KB).
 
+Stage 1 (display + buttons, `x3-core` reused by path; 2026-12-03):
+
+| Check | Result |
+|---|---|
+| Display | VER `ff ff ff` → UC8253; splash full 1.99 s; fast 0.53 s; first frame 342 ms |
+| Heap | after display 154 KB; steady 53 KB with WiFi + BLE + HTTP; minimum 38.3 KB during uploads (C build: 49 KB / 38 KB) |
+| HTTP | 3/3, suite 22 × 200; upload shows the image; broken body keeps it |
+| BLE | 20/180/200 B arrive; 201 B rejected with Invalid Attribute Value Length |
+| Buttons | 18 front presses → 18 refreshes, including quick pairs and triples during refreshes (FIFO queue); readings as the C build; rockers and Power detected |
+
 ## First session order
 
 1. Get the user's explicit go-ahead. Do not start before it.

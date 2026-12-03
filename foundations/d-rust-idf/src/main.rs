@@ -1,12 +1,11 @@
-//! RAM fit test: Rust std on ESP-IDF (esp-idf-svc) for the X3 (ESP32-C3).
-//!
-//! Keeps two 52,272-byte framebuffers on the heap, brings up WiFi STA + NimBLE peripheral + an
-//! HTTP server, and logs the internal 8-bit heap at each stage in the `@M` bench format.
-//! No display, buttons, sensors or sleep: this measures RAM only.
+//! Xteink X3 display, buttons, WiFi and BLE on ESP-IDF.
+mod display;
 
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
-use std::sync::Mutex;
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use anyhow::anyhow;
 
@@ -18,7 +17,12 @@ use esp_idf_svc::ble::gatt::server::{BleGattRegister, GattsEvent};
 use esp_idf_svc::ble::{ensure_addr, BleDriver, BleUuid, HostEvent};
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::gatt_services;
+use esp_idf_svc::hal::adc::{
+    attenuation::DB_12,
+    oneshot::{config::AdcChannelConfig, AdcChannelDriver, AdcDriver},
+};
 use esp_idf_svc::hal::delay::FreeRtos;
+use esp_idf_svc::hal::gpio::{PinDriver, Pull};
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::http::server::EspHttpServer;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
@@ -28,7 +32,18 @@ use esp_idf_svc::wifi::{BlockingWifi, EspWifi};
 use embedded_svc::wifi::{AuthMethod, ClientConfiguration, Configuration as WifiConfiguration};
 use log::{info, warn};
 
-const FB_SIZE: usize = 52_272;
+use x3_core::app::{self, App};
+use x3_core::board::{self, BYTES};
+use x3_core::epd::Mode;
+
+enum Event {
+    Press(u8),
+    Image(mpsc::SyncSender<bool>),
+}
+
+fn framebuffer() -> Box<[u8; BYTES]> {
+    vec![0xff; BYTES].into_boxed_slice().try_into().unwrap()
+}
 
 const DEVICE_NAME: &str = "X3-R";
 const SERVICE_UUID: BleUuid = BleUuid::uuid128(0x6e400001_b5a3_f393_e0a9_e50e24dc0c3e);
@@ -41,8 +56,6 @@ gatt_services!(SERVICES {
     }
 });
 
-/// Back framebuffer for `POST /image`. Leaked to `'static`; the front one stays in `main`.
-static BACK: Mutex<Option<&'static mut [u8]>> = Mutex::new(None);
 static FIRST_REQUEST: AtomicBool = AtomicBool::new(false);
 static WRITE_HANDLE: AtomicU16 = AtomicU16::new(0);
 static NEEDS_ADV: AtomicBool = AtomicBool::new(false);
@@ -51,14 +64,74 @@ fn main() -> anyhow::Result<()> {
     esp_idf_svc::sys::link_patches();
     esp_idf_svc::log::EspLogger::initialize_default();
 
+    let boot = uptime_us();
     let peripherals = Peripherals::take()?;
     heap("boot");
 
-    // Two 52,272-byte framebuffers, on the heap, alive for the whole run.
-    let _front = vec![0u8; FB_SIZE];
-    let back = vec![0u8; FB_SIZE];
-    *BACK.lock().unwrap() = Some(Box::leak(back.into_boxed_slice()));
+    let app = Arc::new(Mutex::new(App::new(
+        Box::leak(framebuffer()),
+        Box::leak(framebuffer()),
+    )));
     heap("after_fb");
+
+    let (events, incoming) = mpsc::channel();
+    let buttons = events.clone();
+    let pins = peripherals.pins;
+    sys::esp!(unsafe { sys::gpio_hold_dis(3) })?;
+    let power = PinDriver::input(pins.gpio3, Pull::Up)?;
+    let adc = Arc::new(AdcDriver::new(peripherals.adc1)?);
+    let config = AdcChannelConfig {
+        attenuation: DB_12,
+        ..Default::default()
+    };
+    let mut front = AdcChannelDriver::new(adc.clone(), pins.gpio1, &config)?;
+    let mut rocker = AdcChannelDriver::new(adc, pins.gpio2, &config)?;
+    thread::Builder::new()
+        .name("buttons".into())
+        .stack_size(2048)
+        .spawn(move || {
+            let mut last = 0;
+            loop {
+                let adc1 = front.read_raw().unwrap_or(4095);
+                let adc2 = rocker.read_raw().unwrap_or(4095);
+                let mask = board::buttons(adc1, adc2, power.is_low());
+                let down = mask & !last;
+                last = mask;
+                if down != 0 {
+                    println!("[btn] down=0x{down:02x} adc1={adc1} adc2={adc2}");
+                    if buttons.send(Event::Press(down)).is_err() {
+                        break;
+                    }
+                }
+                FreeRtos::delay_ms(20);
+            }
+        })?;
+
+    // Keep the SD socket off and deselected while its shared SPI bus is in use.
+    let mut sd_power = PinDriver::output(pins.gpio13)?;
+    sd_power.set_low()?;
+    let mut sd_cs = PinDriver::output(pins.gpio12)?;
+    sd_cs.set_high()?;
+    let mut display = display::Display::new(
+        peripherals.spi2,
+        pins.gpio8,
+        pins.gpio10,
+        PinDriver::output(pins.gpio21)?,
+        PinDriver::output(pins.gpio4)?,
+        PinDriver::output(pins.gpio5)?,
+        PinDriver::input(pins.gpio6, Pull::Floating)?,
+    )?;
+    {
+        let mut app = app.lock().unwrap();
+        let mode = app.show_splash(
+            "X3 bake-off: rust-idf",
+            display.panel_name,
+            free_heap() as usize,
+        );
+        display.metric("boot_first_frame", "", uptime_us() - boot);
+        let _ = display.refresh(&app, mode, "splash");
+    }
+    heap("after_display");
 
     let (wifi_modem, bt_modem) = peripherals.modem.split();
     let sys_loop = EspSystemEventLoop::take()?;
@@ -88,14 +161,23 @@ fn main() -> anyhow::Result<()> {
             GattsEvent::Write {
                 attr_handle, data, ..
             } if attr_handle == WRITE_HANDLE.load(Ordering::Relaxed) => {
-                let mut buf = [0u8; 200];
+                // Mbuf exposes copying only. Accept the complete ATT value into scratch
+                // space so oversize application writes return our ATT status.
+                let mut buf = [0u8; sys::BLE_ATT_ATTR_MAX_LEN as usize];
                 match data.read(&mut buf) {
+                    Ok(n) if n > 200 => {
+                        println!("[ble] rejected write {n} bytes (ATT 0x0d)");
+                        return sys::BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN as u8;
+                    }
                     Ok(n) => println!(
                         "[ble] write {n} bytes: {:?} \"{}\"",
                         &buf[..n],
                         String::from_utf8_lossy(&buf[..n])
                     ),
-                    Err(e) => println!("[ble] write read failed: {e}"),
+                    Err(e) => {
+                        println!("[ble] write read failed: {e}");
+                        return sys::BLE_ATT_ERR_UNLIKELY as u8;
+                    }
                 }
             }
             _ => {}
@@ -137,22 +219,35 @@ fn main() -> anyhow::Result<()> {
         Ok(())
     })?;
 
-    server.fn_handler::<anyhow::Error, _>("/image", Method::Post, |mut req| {
+    let upload_app = app.clone();
+    server.fn_handler::<anyhow::Error, _>("/image", Method::Post, move |mut req| {
         FIRST_REQUEST.store(true, Ordering::Relaxed);
         let len = req.content_len().unwrap_or(0) as usize;
-        if len != FB_SIZE {
-            req.into_status_response(400)?
-                .write_all(b"bad length")?;
+        if app::check_upload(len).is_err() {
+            req.into_status_response(400)?.write_all(b"bad length")?;
             return Ok(());
         }
 
         {
-            let mut guard = BACK.lock().unwrap();
-            let buf = guard.as_mut().ok_or_else(|| anyhow!("no back framebuffer"))?;
-            req.read_exact(buf)?;
+            let mut app = upload_app.lock().unwrap();
+            // Until the main task processes Event::Image, button presses must not swap it in.
+            app.back_failed();
+            if let Err(e) = req.read_exact(app.back()) {
+                warn!("[http] image body failed: {e:?}");
+                req.into_status_response(400)?
+                    .write_all(b"incomplete image")?;
+                return Ok(());
+            }
         }
 
-        req.into_ok_response()?.write_all(b"ok")?;
+        let (done, refreshed) = mpsc::sync_channel(1);
+        events.send(Event::Image(done))?;
+        if refreshed.recv()? {
+            req.into_ok_response()?.write_all(b"ok")?;
+        } else {
+            req.into_status_response(500)?
+                .write_all(b"refresh failed")?;
+        }
         Ok(())
     })?;
 
@@ -160,7 +255,7 @@ fn main() -> anyhow::Result<()> {
 
     // --- Run: advertise when NimBLE is in sync, reconnect WiFi if it drops, log heap every 5 s.
     let mut after_http_logged = false;
-    let mut ticks: u32 = 0;
+    let mut next_tick = Instant::now() + Duration::from_secs(5);
 
     loop {
         if !after_http_logged && FIRST_REQUEST.load(Ordering::Relaxed) {
@@ -176,11 +271,28 @@ fn main() -> anyhow::Result<()> {
             }
         }
 
-        FreeRtos::delay_ms(250);
-        ticks += 1;
-        if ticks % 20 != 0 {
-            continue; // every 5 s
+        match incoming.recv_timeout(Duration::from_millis(250)) {
+            Ok(Event::Press(mut down)) => {
+                let mut app = app.lock().unwrap();
+                while let Some(button) = app::pressed(0, down) {
+                    let mode = app.on_button(button);
+                    let _ = display.refresh(&app, mode, "button");
+                    down &= down - 1;
+                }
+            }
+            Ok(Event::Image(done)) => {
+                let mut app = app.lock().unwrap();
+                app.show_back();
+                let _ = done.send(display.refresh(&app, Mode::Fast, "upload").is_ok());
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
+
+        if Instant::now() < next_tick {
+            continue;
+        }
+        next_tick = Instant::now() + Duration::from_secs(5);
 
         heap("tick");
 
@@ -195,6 +307,7 @@ fn main() -> anyhow::Result<()> {
             }
         }
     }
+    Ok(())
 }
 
 fn connect_wifi(wifi: &mut BlockingWifi<EspWifi<'static>>) -> anyhow::Result<()> {
@@ -270,8 +383,12 @@ fn largest_block() -> u64 {
     unsafe { sys::heap_caps_get_largest_free_block(sys::MALLOC_CAP_8BIT) as u64 }
 }
 
+fn uptime_us() -> u64 {
+    unsafe { sys::esp_timer_get_time() as u64 }
+}
+
 fn uptime_ms() -> u64 {
-    unsafe { sys::esp_timer_get_time() as u64 / 1000 }
+    uptime_us() / 1000
 }
 
 /// Stack high-water marks for every task, once. `stage` is the task name, as in ab-hybrid.

@@ -21,6 +21,7 @@ anyhow = "1"
 embedded-svc = "0.29"
 log = "0.4"
 esp-idf-svc = "0.54"
+x3-core = { path = "../c-rust-esphal/core" }
 
 [build-dependencies]
 embuild = "0.33.7"
