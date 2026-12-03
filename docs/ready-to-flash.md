@@ -108,6 +108,20 @@ WiFi (blocking all HTTP checks): the Rust build associates (often after several 
 - The port to esp-radio 0.18 (esp-hal 1.1.2, esp-rtos 0.3.0, `checkpoints/rust-esp-radio-018.md`) is kept. It exposed a stack overflow on the first device HTTP request (request bytes in the trap registers); the main heap arena went from 84 KB to 72 KB, giving the stack 31.5 KB, and the crash is gone.
 - 2026-12-03: radio bring-up comparison with ESP-IDF (`docs/radio-diag/rust-radio-init-diff.md`) found the PHY blob, init data, BBPLL and clock gates identical, and three differences. Fix candidates for all three were linked and active (`phy-hooks`, `phy-track`, `rtc-dbias`; rtc 26 / dig 27 from eFuse): **10 of 19 no-ACK, HTTP fails**. A build that never reads the button ADC: **17 of 24 no-ACK**. None of these is the cause. Fallbacks: `foundations/ALTERNATIVES.md`.
 
+## Device results: Rust std on ESP-IDF RAM test (`foundations/d-rust-idf`, 2026-12-03)
+
+esp-idf-svc 0.54.2, ESP-IDF 5.5.6, NimBLE through esp-idf-svc, same RAM trims as `ab-hybrid`. WiFi STA, BLE `X3-R`, HTTP `/status` and `/image`, two 52,272-byte framebuffers; no display, buttons, sensors or sleep.
+
+| Check | Result |
+|---|---|
+| Heap free by stage | boot 278,784; after framebuffers 170,944; after WiFi 124,720; after BLE 82,344; after HTTP 68,240 B |
+| Heap under load | steady 68–72 KB free, minimum 56,320 B, largest block 55–61 KB (C build: 47–50 KB, minimum 38 KB) |
+| HTTP | 3/3, full suite 22 × 200 (wrong size 400, slow upload, stall dropped, 20 uploads) |
+| BLE | MTU 247; 20, 180 and 200 B arrive; 201 B fails on the device (NimBLE error 4, then disconnect) instead of returning Invalid Attribute Value Length |
+| Stacks unused | main 6,028 of 8,192; nimble_host 3,032; btController 2,340; tiT 2,732; IDLE 1,256 B |
+
+Not yet comparable on equal terms: display driver, buttons and sensors are missing (estimated 10–15 KB).
+
 ## First session order
 
 1. Get the user's explicit go-ahead. Do not start before it.

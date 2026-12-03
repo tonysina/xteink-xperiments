@@ -1,0 +1,17 @@
+[build]
+target = "riscv32imc-esp-espidf"
+
+[target.'cfg(target_os = "espidf")']
+linker = "ldproxy"
+runner = "espflash flash --monitor"
+# newlib on ESP-IDF 5.5 (picolibc is the default only from 6.0)
+rustflags = ["--cfg", "espidf_time64"]
+
+[unstable]
+build-std = ["std", "panic_abort"]
+
+[env]
+MCU = "esp32c3"
+ESP_IDF_VERSION = "v5.5.6"
+# ESP_IDF_TOOLS_INSTALL_DIR is set in env.sh (it needs "custom:<absolute path>").
+LIBCLANG_PATH = "/Library/Developer/CommandLineTools/usr/lib"
