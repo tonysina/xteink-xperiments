@@ -1,0 +1,8 @@
+# Capability-check builds only (cargo features cap-*), layered on sdkconfig.defaults:
+#   ESP_IDF_SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.caps" CARGO_TARGET_DIR=target/caps cargo build --release --features ...
+# build.rs refuses a cap-* build without it. Own target dir: switching sdkconfig rebuilds all of ESP-IDF.
+# cap-sd: long file names (Interleaf books); 512-byte FATFS sectors (the SD sector size), so the FATFS and FIL buffers are 512 B, not 4 KB.
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_WL_SECTOR_SIZE_512=y
+# cap-hid: keep the Mac's bond across deep sleep, which restarts the chip. Not in the default build: it makes NimBLE use NVS.
+CONFIG_BT_NIMBLE_NVS_PERSIST=y

@@ -79,8 +79,52 @@ pub fn sample(stage: &'static str) -> [usize; 2] {
 }
 
 pub fn end(bench: Bench, result: &str) {
+    end_named(bench.name(), result);
+}
+
+pub fn end_named(name: &str, result: &str) {
     sample("scenario_end");
-    println!("@B end {} {result}", bench.name());
+    println!("@B end {name} {result}");
+}
+
+/// A contract scenario, or a capability check (`bench https|sd|hid`) built in by a cargo feature.
+pub enum Command {
+    Bench(Bench),
+    #[cfg(feature = "caps")]
+    Cap(&'static str),
+}
+
+#[cfg(feature = "caps")]
+const CAPS: &[&str] = &[
+    #[cfg(feature = "cap-https")]
+    "https",
+    #[cfg(feature = "cap-sd")]
+    "sd",
+    #[cfg(feature = "cap-hid")]
+    "hid",
+    #[cfg(feature = "cap-hid")]
+    "hid-clear",
+    #[cfg(feature = "cap-hid")]
+    "hid-key",
+];
+
+/// Run a capability check between heap samples: free/min/largest before, the lowest free heap
+/// during the check (stage `<name>_run`, stage names are static), then `scenario_end` after.
+#[cfg(feature = "caps")]
+pub fn cap(name: &'static str, check: impl FnOnce() -> String) {
+    println!("@B start {name}");
+    sample("cap_start");
+    unsafe { sys::heap_caps_monitor_local_minimum_free_size_start() };
+    let result = check();
+    // While monitoring, heap_caps_get_minimum_free_size returns the low since the start call.
+    let stage = match name {
+        "https" => "https_run",
+        "sd" => "sd_run",
+        _ => "hid_run",
+    };
+    metric("heap_min", stage, min_free_heap() as u64);
+    unsafe { sys::heap_caps_monitor_local_minimum_free_size_stop() };
+    end_named(name, &result);
 }
 
 pub struct Console {
@@ -96,7 +140,7 @@ impl Console {
         }
     }
 
-    pub fn poll(&mut self) -> Option<Bench> {
+    pub fn poll(&mut self) -> Option<Command> {
         use std::fmt::Write;
         // Limit work per pass so input cannot starve buttons or sleep.
         for _ in 0..64 {
@@ -114,8 +158,17 @@ impl Console {
                 if std::mem::take(&mut self.overflow) {
                     continue;
                 }
+                #[cfg(feature = "caps")]
+                {
+                    let mut words = line.as_str().split_whitespace();
+                    if let (Some("bench"), Some(name), None) = (words.next(), words.next(), words.next()) {
+                        if let Some(&cap) = CAPS.iter().find(|&&cap| cap == name) {
+                            return Some(Command::Cap(cap));
+                        }
+                    }
+                }
                 match metrics::parse_bench(line.as_str()) {
-                    Some(Ok(command)) => return Some(command),
+                    Some(Ok(command)) => return Some(Command::Bench(command)),
                     Some(Err(())) => println!(
                         "@B end {} fail unsupported",
                         line.as_str().split_whitespace().nth(1).unwrap_or("")

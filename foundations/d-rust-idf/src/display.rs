@@ -1,7 +1,7 @@
 use esp_idf_svc::hal::{
     delay::{Ets, FreeRtos},
     gpio::{AnyIOPin, Gpio10, Gpio8, Input, Level, Output, PinDriver, Pull},
-    spi::{config, SpiSingleDeviceDriver, SPI2},
+    spi::{config, SpiDeviceDriver, SpiDriver, SPI2},
     task::block_on,
     units::Hertz,
 };
@@ -16,6 +16,9 @@ use crate::bench::{metric, uptime_ms, uptime_us};
 
 pub struct Display {
     bus: EspBus,
+    /// The SPI2 bus, shared with the SD card (CS 12, MISO 7).
+    #[cfg(feature = "cap-sd")]
+    pub spi_bus: &'static SpiDriver<'static>,
     epd: Option<Epd>,
     pub panel_name: &'static str,
 }
@@ -29,6 +32,7 @@ impl Display {
         mut dc: PinDriver<'static, Output>,
         mut rst: PinDriver<'static, Output>,
         busy: PinDriver<'static, Input>,
+        miso: Option<AnyIOPin<'static>>,
     ) -> Result<Self, EspError> {
         cs.set_high()?;
         dc.set_high()?;
@@ -48,13 +52,16 @@ impl Display {
         };
         println!("VER {:02x?} -> {}", id, panel_name);
 
-        let spi = SpiSingleDeviceDriver::new_single(
-            spi,
-            clk,
-            sda,
+        let driver = config::DriverConfig::new();
+        // SD sectors are 512 bytes; without DMA a transfer is at most 64 bytes.
+        #[cfg(feature = "cap-sd")]
+        let driver = driver.dma(esp_idf_svc::hal::spi::Dma::Auto(4096));
+        // Leaked so the SD card can add its own device to the bus (cap-sd); it lives as long as the app.
+        let spi_bus: &'static SpiDriver<'static> =
+            Box::leak(Box::new(SpiDriver::new(spi, clk, sda, miso, &driver)?));
+        let spi = SpiDeviceDriver::new(
+            spi_bus,
             None::<AnyIOPin<'static>>,
-            None::<AnyIOPin<'static>>,
-            &config::DriverConfig::new(),
             &config::Config::new()
                 .baudrate(Hertz(10_000_000))
                 .write_only(true),
@@ -73,6 +80,8 @@ impl Display {
 
         Ok(Self {
             bus,
+            #[cfg(feature = "cap-sd")]
+            spi_bus,
             epd,
             panel_name,
         })
@@ -150,7 +159,7 @@ fn probe(
 }
 
 struct EspBus {
-    spi: SpiSingleDeviceDriver<'static>,
+    spi: SpiDeviceDriver<'static, &'static SpiDriver<'static>>,
     cs: PinDriver<'static, Output>,
     dc: PinDriver<'static, Output>,
     rst: PinDriver<'static, Output>,

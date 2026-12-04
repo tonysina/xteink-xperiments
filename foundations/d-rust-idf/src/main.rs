@@ -1,7 +1,13 @@
 //! Xteink X3 display, buttons, WiFi and BLE on ESP-IDF.
 mod bench;
 mod display;
+#[cfg(feature = "cap-hid")]
+mod hid;
 mod http;
+#[cfg(feature = "cap-https")]
+mod https;
+#[cfg(feature = "cap-sd")]
+mod sd;
 mod sensors;
 
 use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
@@ -11,7 +17,7 @@ use std::time::Duration;
 
 use anyhow::anyhow;
 
-use esp_idf_svc::ble::gap::{BleAdvFields, BleAdvParams, GapEvent};
+use esp_idf_svc::ble::gap::{BleAdvParams, GapEvent};
 use esp_idf_svc::ble::gatt::server::{BleGattRegister, GattsEvent};
 use esp_idf_svc::ble::{ensure_addr, BleDriver, BleUuid, HostEvent};
 use esp_idf_svc::eventloop::EspSystemEventLoop;
@@ -40,7 +46,7 @@ use x3_core::board::{self, BYTES};
 use x3_core::epd::Mode;
 use x3_core::metrics::{self, Bench};
 
-use bench::{free_heap, metric, uptime_us};
+use bench::{free_heap, metric, uptime_us, Command};
 
 enum Event {
     Press(u8),
@@ -161,6 +167,11 @@ fn main() -> anyhow::Result<()> {
         PinDriver::output(pins.gpio4)?,
         PinDriver::output(pins.gpio5)?,
         PinDriver::input(pins.gpio6, Pull::Floating)?,
+        // MISO only when the SD card shares the bus.
+        #[cfg(feature = "cap-sd")]
+        Some(pins.gpio7.into()),
+        #[cfg(not(feature = "cap-sd"))]
+        None,
     )?;
     let i2c = I2cDriver::new(
         peripherals.i2c0,
@@ -221,10 +232,17 @@ fn main() -> anyhow::Result<()> {
     wifi.connect()?;
 
     // --- BLE peripheral (NimBLE, esp-idf-svc's own wrapper)
+    #[cfg(not(feature = "cap-hid"))]
     let ble = BleDriver::new_with_services(bt_modem, &SERVICES)?;
+    #[cfg(feature = "cap-hid")]
+    let ble = BleDriver::new_with_services(bt_modem, hid::services(SERVICES.as_ref()))?;
+    #[cfg(feature = "cap-hid")]
+    hid::init();
 
     let (ble_events, ble_text) = mpsc::sync_channel(4);
     ble.gatts_subscribe(move |event| {
+        #[cfg(feature = "cap-hid")]
+        hid::on_gatts(&event);
         match event {
             GattsEvent::Register(BleGattRegister::Characteristic {
                 uuid, val_handle, ..
@@ -271,14 +289,20 @@ fn main() -> anyhow::Result<()> {
         }
     });
     ble.gap_subscribe(|event| {
+        #[cfg(feature = "cap-hid")]
+        hid::on_gap(&event);
         match event {
-            GapEvent::Connect { conn_handle, .. } => {
+            #[cfg(feature = "cap-hid")]
+            GapEvent::RepeatPairing { conn_handle } => return hid::repeat_pairing(conn_handle),
+            GapEvent::Connect { conn_handle, ref status } => {
                 touch();
-                println!("[ble] connected {conn_handle}");
+                println!("[ble] connected {conn_handle} {status:?}");
             }
-            GapEvent::Disconnect { .. } => {
+            GapEvent::Mtu { value, .. } => println!("[ble] mtu {value}"),
+            GapEvent::EncChange { status: Err(e), .. } => println!("[ble] encryption failed ({e})"),
+            GapEvent::Disconnect { reason, .. } => {
                 touch();
-                println!("[ble] disconnected; re-advertising");
+                println!("[ble] disconnected ({reason}); re-advertising");
                 NEEDS_ADV.store(true, Ordering::Relaxed);
             }
             _ => {}
@@ -308,6 +332,37 @@ fn main() -> anyhow::Result<()> {
 
         if let Some(command) = console.poll() {
             touch();
+            let command = match command {
+                Command::Bench(command) => command,
+                #[cfg(feature = "caps")]
+                Command::Cap(name) => {
+                    bench::cap(name, || match name {
+                        #[cfg(feature = "cap-https")]
+                        "https" => https::bench(wifi_ready),
+                        #[cfg(feature = "cap-sd")]
+                        "sd" => {
+                            let mut ui = ui.lock().unwrap();
+                            let result = sd::bench(ui.display.spi_bus, &mut sd_power);
+                            // The SD card shares the panel's SPI bus: show the result to prove the panel still works.
+                            let mode = ui.app.show_text(&format!("SD bench: {result}"));
+                            ui.refresh(mode, "sd");
+                            result
+                        }
+                        #[cfg(feature = "cap-hid")]
+                        "hid" => hid::bench(),
+                        #[cfg(feature = "cap-hid")]
+                        "hid-clear" => hid::clear_bonds(),
+                        // The front-button path without a finger: Right then Left, so the net cursor move is zero.
+                        #[cfg(feature = "cap-hid")]
+                        "hid-key" => match hid::send(x3_core::app::Button::Right) && hid::send(x3_core::app::Button::Left) {
+                            true => "ok".into(),
+                            false => "fail not-subscribed".into(),
+                        },
+                        _ => unreachable!(),
+                    });
+                    continue;
+                }
+            };
             println!("@B start {}", command.name());
             match command {
                 Bench::Snapshot => bench::end(command, "ok"),
@@ -344,8 +399,14 @@ fn main() -> anyhow::Result<()> {
             Ok(Event::Press(mut down)) => {
                 let mut ui = ui.lock().unwrap();
                 while let Some(button) = app::pressed(0, down) {
-                    let mode = ui.app.on_button(button);
-                    ui.refresh(mode, "button");
+                    #[cfg(feature = "cap-hid")]
+                    let sent = hid::send(button);
+                    #[cfg(not(feature = "cap-hid"))]
+                    let sent = false;
+                    if !sent {
+                        let mode = ui.app.on_button(button);
+                        ui.refresh(mode, "button");
+                    }
                     down &= down - 1;
                 }
             }
@@ -469,12 +530,21 @@ fn start_advertising<S>(driver: &BleDriver<'_, S>) -> Result<(), esp_idf_svc::bl
     ensure_addr(false)?;
     driver.set_device_name(DEVICE_NAME)?;
 
-    let fields = BleAdvFields {
+    #[cfg(not(feature = "cap-hid"))]
+    driver.adv_set_fields(&esp_idf_svc::ble::gap::BleAdvFields {
         flags: 0x06, // LE General Discoverable, BR/EDR unsupported
         name: Some(DEVICE_NAME),
         ..Default::default()
-    };
-    driver.adv_set_fields(&fields)?;
+    })?;
+    // BleAdvFields has no service UUID list, and macOS lists an LE keyboard only if it advertises 0x1812.
+    #[cfg(feature = "cap-hid")]
+    {
+        let [a0, a1] = hid::APPEARANCE_KEYBOARD.to_le_bytes();
+        let mut data = vec![2, 0x01, 0x06, 3, 0x03, 0x12, 0x18, 3, 0x19, a0, a1];
+        data.extend([DEVICE_NAME.len() as u8 + 1, 0x09]);
+        data.extend(DEVICE_NAME.as_bytes());
+        driver.adv_set_data(&data)?;
+    }
 
     let params = BleAdvParams {
         conn_mode: 2,   // BLE_GAP_CONN_MODE_UND
