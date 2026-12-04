@@ -20,3 +20,5 @@ foundations/bench/results/simcwd-*/
 # Local secrets
 *.local
 .env
+# X3 flash backups and eFuse dumps (device-specific, never commit)
+backups/

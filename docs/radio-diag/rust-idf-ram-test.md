@@ -1,0 +1,11 @@
+# rust-idf-ram-test checkpoints (retry of ctx_988aea7519c5)
+- Reviewed prior files in foundations/d-rust-idf: Cargo.toml (esp-idf-svc 0.54), build.rs, partitions.csv (4M factory), sdkconfig.defaults (ab-hybrid + Rust stacks), src/main.rs. Kept. Toolchain: .toolchain/rustup nightly-2026-10-19 (rust-src present), .toolchain/bin/espflash. No Cargo.lock existed (libc pin not persisted).
+- Added env.sh (RUSTUP_HOME/CARGO_HOME local). ESP_IDF_VERSION v5.5.5 -> v5.5.6 to match ab-hybrid.
+- ldproxy 0.3.5 installed to .toolchain/cargo/bin from crate source with libc pinned 0.2.190 (libc 0.2.186/0.2.189: filetime fails, no lutimes/UTIME_OMIT on this macOS host).
+- Build 1 failed: esp-idf-sys 'Matching variant not found' for ESP_IDF_TOOLS_INSTALL_DIR='.toolchain'. Moved to env.sh as custom:$D/.toolchain/idf. Resolved: esp-idf-svc 0.54.2, esp-idf-hal 0.48.0, esp-idf-sys 0.39.0, embuild 0.33.7.
+- Build 2: IDF v5.5.6 + tools installed in .toolchain/idf (gcc esp-14.2.0_20260121, cmake 3.30.2, python env idf5.5_py3.15). Failed: custom partitions.csv not found in esp-idf-sys out dir. Fix: SINGLE_APP_LARGE in sdkconfig; partitions.csv passed to espflash.
+- Build 3: bindgen needs rustfmt; added rustfmt component to local nightly.
+- Build 5 PASS after adding embedded_svc::http::Headers import (content_len).
+- Sizes (build 5): app image 1,336,496 B (espflash save-image, 31.86% of 4 MB); IRAM .text 60,716+212, .dram0.data 15,193, .dram0.bss 18,704, .noinit 3 (riscv32-esp-elf-size -A). 0 warnings incl deps. Removed IDLE stack 4096 override (back to 1536 default).
+- Offline: clean rebuild with proxies at 127.0.0.1:9 and X3_OFFLINE=1 . ./env.sh PASSES (build9, 37.7 s, 0 warnings). Online mode re-runs pip + git fetch every build-script run.
+- README.md with build/flash commands written.

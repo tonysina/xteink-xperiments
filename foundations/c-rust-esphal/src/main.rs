@@ -5,6 +5,8 @@ mod bench;
 mod display;
 #[cfg(feature = "radio")]
 mod http;
+#[cfg(any(feature = "phy-hooks", feature = "phy-track", feature = "rtc-dbias"))]
+mod radio_fix;
 #[cfg(feature = "radio")]
 mod radios;
 mod sensors;
@@ -12,13 +14,21 @@ mod sensors;
 use embassy_futures::select::select;
 use embassy_sync::{blocking_mutex::raw::NoopRawMutex, mutex::Mutex};
 use embassy_time::{Duration, Instant, Timer};
+#[cfg(not(feature = "qemu"))] // QEMU has no SAR ADC model
+use esp_hal::analog::adc::{Adc, AdcConfig, Attenuation};
 use esp_hal::{
     Async,
-    analog::adc::{Adc, AdcConfig, Attenuation},
     clock::CpuClock,
-    gpio::{Event, Flex, Input, InputConfig, Level, Output, OutputConfig, Pull, WakeupConfig},
+    gpio::{
+        Flex, Input, InputConfig, Level, Output, OutputConfig, Pull, RtcPin, RtcPinWithResistors,
+    },
     i2c::master::{Config as I2cConfig, I2c},
-    rtc_cntl::sleep::{LowPower, RtcSleepConfig},
+    interrupt::software::SoftwareInterruptControl,
+    rtc_cntl::{
+        Rtc,
+        sleep::{RtcioWakeupSource, WakeupLevel},
+        wakeup_cause,
+    },
     spi::master::{Config as SpiConfig, Spi},
     time::Rate,
     timer::timg::TimerGroup,
@@ -99,24 +109,36 @@ impl Ui<'_> {
 
 #[esp_rtos::main]
 async fn main(_spawner: embassy_executor::Spawner) {
-    let boot_us = bench::us(); // boot_first_frame start: application entry (app_main entry on the ESP-IDF build)
     bench::paint_stack();
     #[cfg(feature = "qemu")]
     println!("[qemu] entered main");
     let mut p = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::_160MHz));
+    #[cfg(feature = "rtc-dbias")]
+    radio_fix::rtc_dbias();
+    // boot_first_frame start (app_main entry on the ESP-IDF build). Read after esp_hal::init: before it, SYSTIMER
+    // returned a value above the later reading and the device logged 4291230 ms (2026-12-02).
+    let boot_us = bench::us();
     esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 64 * 1024);
-    // 84 KB: the largest main arena that leaves the linker's 8 KB stack minimum (see PARITY.md).
-    esp_alloc::heap_allocator!(size: 84 * 1024);
+    // 72 KB: the first device HTTP request (2026-12-02) crashed with request bytes in the trap registers at 84 KB
+    // (stack ~11 KB); 78 KB of 148 KB heap was still free with WiFi and BLE up, so the stack gets 12 KB more.
+    esp_alloc::heap_allocator!(size: 72 * 1024);
     #[cfg(feature = "qemu")]
     println!("[qemu] heaps registered");
     bench::sample("boot"); // before the scheduler, so QEMU reaches it too
-    esp_rtos::start(TimerGroup::new(p.TIMG0).timer0, p.FROM_CPU_INTR0);
+    esp_rtos::start(
+        TimerGroup::new(p.TIMG0).timer0,
+        SoftwareInterruptControl::new(p.SW_INTERRUPT).software_interrupt0,
+    );
     #[cfg(feature = "qemu")]
     println!("[qemu] rtos started");
-    let power = Input::new(p.GPIO3, InputConfig::default().with_pull(Pull::Up));
+    p.GPIO3.rtcio_pad_hold(false); // esp-hal 1.1 keeps the deep-sleep wake pad's hold through the wake
+    let power = Input::new(
+        p.GPIO3.reborrow(),
+        InputConfig::default().with_pull(Pull::Up),
+    );
     println!(
         "X3 bake-off c-rust-esphal; GPIO3 wake {}",
-        power.caused_wakeup()
+        matches!(wakeup_cause(), esp_hal::system::SleepSource::Gpio) // GPIO3 is the only GPIO wake source armed
     );
     let _sd_power = Output::new(p.GPIO13, Level::Low, OutputConfig::default());
     let _sd_cs = Output::new(p.GPIO12, Level::High, OutputConfig::default());
@@ -242,7 +264,7 @@ async fn main(_spawner: embassy_executor::Spawner) {
     };
     // Console input for `bench` lines: USB-Serial-JTAG on the X3, UART0 in Espressif QEMU.
     #[cfg(not(feature = "qemu"))]
-    let (mut rx, _tx) = esp_hal::usb::usb_serial_jtag::UsbSerialJtag::new(p.USB_DEVICE).split();
+    let (mut rx, _tx) = esp_hal::usb_serial_jtag::UsbSerialJtag::new(p.USB_DEVICE).split();
     #[cfg(not(feature = "qemu"))]
     let read = move |b: &mut [u8]| rx.read_byte().map(|c| b[0] = c).is_ok() as usize;
     #[cfg(feature = "qemu")]
@@ -268,11 +290,10 @@ async fn main(_spawner: embassy_executor::Spawner) {
     while power.is_low() {
         Timer::after_millis(25).await;
     }
-    let mut power = power;
-    power
-        .apply_wakeup_config(&WakeupConfig::default().with_low_power_path(true))
-        .unwrap();
-    power.listen(Event::LowLevel);
+    drop(power);
+    let wake_pins: &mut [(&mut dyn RtcPinWithResistors, WakeupLevel)] =
+        &mut [(&mut p.GPIO3, WakeupLevel::Low)];
+    let wake = RtcioWakeupSource::new(wake_pins);
     println!(
         "[sleep] idle {} ms, deep sleep, wake on GPIO3 low",
         app::IDLE_SLEEP_MS
@@ -285,5 +306,5 @@ async fn main(_spawner: embassy_executor::Spawner) {
     if bench::BENCH_IDLE.load(core::sync::atomic::Ordering::Relaxed) {
         bench::end("idle", "ok");
     }
-    LowPower::new(p.LPWR).sleep_deep(RtcSleepConfig::deep());
+    Rtc::new(p.LPWR).sleep_deep(&[&wake]);
 }

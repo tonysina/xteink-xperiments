@@ -4,7 +4,7 @@ use embedded_hal::spi::SpiBus;
 use esp_hal::{
     Blocking,
     delay::Delay,
-    gpio::{Flex, Input, Level, Output},
+    gpio::{Flex, Input, Level, Output, RtcPin},
     spi::master::Spi,
 };
 use x3_core::board::{STRIDE, wire_rows};
@@ -19,7 +19,8 @@ pub fn probe(
     busy: &Input,
 ) -> [u8; 3] {
     let delay = Delay::new();
-    rst.set_pad_hold(false);
+    // esp-hal 1.1 Output has no set_pad_hold; rst is GPIO5 (main.rs), released after its Output config as before.
+    unsafe { esp_hal::peripherals::GPIO5::steal() }.rtcio_pad_hold(false);
     rst.set_high();
     delay.delay_millis(10);
     rst.set_low();

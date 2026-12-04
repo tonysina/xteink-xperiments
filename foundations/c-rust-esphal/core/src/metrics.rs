@@ -23,20 +23,26 @@ struct Entry {
     t_ms: u32,
 }
 
-/// Latest value of each name+stage (32 slots cover every name × stage this firmware emits).
+/// Latest value of each name+stage.
 #[derive(Clone, Copy)]
-pub struct Metrics {
+pub struct Metrics<const N: usize = 32> {
     build: &'static str,
     env: &'static str,
-    items: [Option<Entry>; 32],
+    items: [Option<Entry>; N],
 }
 
 impl Metrics {
     pub const fn new(build: &'static str, env: &'static str) -> Self {
+        Self::with_capacity(build, env)
+    }
+}
+
+impl<const N: usize> Metrics<N> {
+    pub const fn with_capacity(build: &'static str, env: &'static str) -> Self {
         Self {
             build,
             env,
-            items: [None; 32],
+            items: [None; N],
         }
     }
 
@@ -194,6 +200,20 @@ mod tests {
             )
             .unwrap();
         }
+    }
+
+    #[test]
+    fn extended_capacity_keeps_extra_task_stages() {
+        let mut metrics = Metrics::<33>::with_capacity("rust", "device");
+        for task in 0..33 {
+            let name = std::boxed::Box::leak(std::format!("task-{task}").into_boxed_str());
+            metrics
+                .emit(&mut String::new(), "stack_hwm", name, 128, 0)
+                .unwrap();
+        }
+        let mut json = String::new();
+        metrics.write_json(&mut json).unwrap();
+        assert!(json.contains(r#""stage":"task-32""#));
     }
 
     #[test]

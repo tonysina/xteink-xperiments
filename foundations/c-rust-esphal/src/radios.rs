@@ -13,11 +13,13 @@ use esp_println::println;
 use esp_radio::{
     ble::controller::BleConnector,
     wifi::{
-        AuthenticationMethodConfig, Config, ControllerConfig, Interface, WifiController,
+        AuthenticationMethod, Config, ControllerConfig, Interface, WifiController,
         sta::StationConfig,
     },
 };
 use trouble_host::prelude::*;
+// trouble-host 0.6 (the bt-hci 0.8 line esp-radio 0.18 needs) is on embassy-sync 0.7; its GATT macros name `embassy_sync`.
+use embassy_sync_07 as embassy_sync;
 
 // Credentials come only from the build environment (see BAKEOFF.md); nothing is stored in the repo.
 const SSID: &str = match option_env!("X3_WIFI_SSID") {
@@ -26,14 +28,15 @@ const SSID: &str = match option_env!("X3_WIFI_SSID") {
 };
 const PASS: Option<&str> = option_env!("X3_WIFI_PASS");
 
-pub fn wifi(wifi: WIFI<'static>) -> (WifiController<'static>, Interface) {
-    let auth = match PASS {
-        Some(p) => AuthenticationMethodConfig::Wpa2Personal(p.try_into().expect("password length")),
-        None => AuthenticationMethodConfig::Open,
+pub fn wifi(wifi: WIFI<'static>) -> (WifiController<'static>, Interface<'static>) {
+    // esp-radio 0.18 checks SSID (32) and password (64) lengths in set_config: "WiFi STA init" fails on them.
+    let station = StationConfig::default().with_ssid(SSID);
+    let station = match PASS {
+        Some(p) => station
+            .with_auth_method(AuthenticationMethod::Wpa2Personal)
+            .with_password(p.into()),
+        None => station.with_auth_method(AuthenticationMethod::None),
     };
-    let station = StationConfig::default()
-        .with_ssid(SSID.try_into().expect("SSID length"))
-        .with_authentication(auth);
     // Bench parity (PARITY.md): static RX 4, dynamic RX 16, dynamic TX 16, AMPDU TX off, BA window 4.
     let config = ControllerConfig::default()
         .with_static_rx_buf_num(4)
@@ -42,15 +45,15 @@ pub fn wifi(wifi: WIFI<'static>) -> (WifiController<'static>, Interface) {
         .with_ampdu_tx_enable(false)
         .with_rx_ba_win(4)
         .with_initial_config(Config::Station(station));
-    let controller = WifiController::new(wifi, config).expect("WiFi STA init");
-    (controller, Interface::station())
+    let (controller, interfaces) = esp_radio::wifi::new(wifi, config).expect("WiFi STA init");
+    (controller, interfaces.station)
 }
 
 pub static WIFI_UP: AtomicBool = AtomicBool::new(false);
 
 pub async fn wifi_run(
     mut controller: WifiController<'static>,
-    mut runner: Runner<'_, Interface>,
+    mut runner: Runner<'_, Interface<'static>>,
     stack: Stack<'_>,
 ) {
     let start = Instant::now(); // STA started by WifiController::new just before this
@@ -97,7 +100,21 @@ pub async fn wifi_run(
             WIFI_UP.store(false, Ordering::Relaxed);
         }
     };
-    join(runner.run(), join(link, up)).await;
+    let side = async {
+        let diag = async {
+            #[cfg(feature = "wifi-diag")]
+            loop {
+                Timer::after_secs(5).await;
+                esp_radio::wifi::print_tx_diagnostics();
+            }
+        };
+        let track = async {
+            #[cfg(feature = "phy-track")]
+            crate::radio_fix::phy_track().await;
+        };
+        join(diag, track).await;
+    };
+    join(runner.run(), join(link, join(up, side))).await;
 }
 
 #[gatt_server]
@@ -123,9 +140,12 @@ pub async fn ble(bt: BT<'static>, ui: &Shared<'_>) {
     let transport = BleConnector::new(bt, Default::default()).expect("BLE init");
     let controller = ExternalController::<_, 1>::new(transport);
     let mut resources = HostResources::<DefaultPacketPool, 1, 2>::new();
-    let stack = trouble_host::new(controller, &mut resources).build();
-    let mut runner = stack.runner();
-    let mut peripheral = stack.peripheral();
+    let stack = trouble_host::new(controller, &mut resources);
+    let Host {
+        mut runner,
+        mut peripheral,
+        ..
+    } = stack.build();
     let server = Server::new_with_config(GapConfig::Peripheral(PeripheralConfig {
         name: "X3-C",
         appearance: &appearance::UNKNOWN,
@@ -136,7 +156,11 @@ pub async fn ble(bt: BT<'static>, ui: &Shared<'_>) {
         let len = AdStructure::encode_slice(
             &[
                 AdStructure::Flags(LE_GENERAL_DISCOVERABLE | BR_EDR_NOT_SUPPORTED),
-                AdStructure::CompleteServiceUuids16(&[[0x0f, 0x18]]),
+                // 0x03 Complete List of 16-bit UUIDs (0x180F): 0.6 has only the incomplete-list variant.
+                AdStructure::Unknown {
+                    ty: 0x03,
+                    data: &[0x0f, 0x18],
+                },
                 AdStructure::CompleteLocalName(b"X3-C"),
             ],
             &mut adv,
