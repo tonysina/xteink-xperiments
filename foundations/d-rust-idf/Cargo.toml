@@ -16,6 +16,13 @@ opt-level = "s"
 debug = true
 opt-level = "z"
 
+[features]
+# One-time capability checks (foundations/specs/rust-idf-capability-check.md); the default build has none.
+caps = []
+cap-https = ["caps"]
+cap-sd = ["caps"]
+cap-hid = ["caps"]
+
 [dependencies]
 anyhow = "1"
 embedded-svc = "0.29"
