@@ -419,6 +419,13 @@ fn main() -> anyhow::Result<()> {
 
 fn sleep(ui: &mut Ui, reason: &str, idle: bool, idle_bench: bool) -> anyhow::Result<()> {
     println!("[sleep] {reason}, deep sleep, wake on GPIO3 low");
+    // Print before the panel sleep: lines written just before esp_deep_sleep_start never left the USB FIFO (device, 2026-12-04).
+    if idle {
+        metric("idle_to_sleep", "", idle_us());
+    }
+    if idle_bench {
+        bench::end(Bench::Idle, "ok");
+    }
     if let Err(error) = ui.display.sleep() {
         warn!("[sleep] panel: {error:?}");
     }
@@ -431,12 +438,6 @@ fn sleep(ui: &mut Ui, reason: &str, idle: bool, idle_bench: bool) -> anyhow::Res
             sys::esp_deepsleep_gpio_wake_up_mode_t_ESP_GPIO_WAKEUP_GPIO_LOW,
         )
     })?;
-    if idle {
-        metric("idle_to_sleep", "", idle_us());
-    }
-    if idle_bench {
-        bench::end(Bench::Idle, "ok");
-    }
     let _ = std::io::Write::flush(&mut std::io::stdout());
     FreeRtos::delay_ms(100);
     unsafe { sys::esp_deep_sleep_start() };
