@@ -74,25 +74,42 @@ fn accel(bus: &mut I2cDriver<'_>) -> Option<[i16; 3]> {
         .into_iter()
         .find(|&addr| read(bus, addr, 0) == Some([0x05]))?;
     let timeout = TickType::new_millis(50).ticks();
+    // Soft reset first (RESET 0x60 <- 0xB0, done when 0x4D reads 0x80): the chip is battery-powered and keeps a
+    // stuck state across our reboots; on the X3 it accepted the config below but never sampled (2026-12-04).
+    bus.write(addr, &[0x60, 0xb0], timeout).ok()?;
+    let mut reset_ms = None;
+    for i in 1..=10 {
+        FreeRtos::delay_ms(5);
+        if read::<1>(bus, addr, 0x4d) == Some([0x80]) {
+            reset_ms = Some(i * 5);
+            break;
+        }
+    }
+    println!("[sensors] QMI8658 reset done after {reset_ms:?} ms");
     // Same order as freeink-sdk's Imu: engines off, then configure, then enable.
     for (reg, value) in [
         (0x08, 0x00), // CTRL7: all off while configuring
         (0x02, 0x40), // CTRL1: oscillator on, auto-increment, little endian
         (0x03, 0x06), // CTRL2: ±2 g, ODR ~117 Hz, self-test off
-        (0x08, 0x01), // CTRL7: accel only
+        (0x04, 0x56), // CTRL3: gyro ±512 dps, ODR ~117 Hz (as freeink-sdk)
+        (0x08, 0x03), // CTRL7: accel + gyro (freeink-sdk; accel-only read full scale on the X3)
     ] {
         bus.write(addr, &[reg, value], timeout).ok()?;
     }
     // Wait for a fresh sample (STATUS0 aDA) instead of reading the reset value of the data registers.
-    for _ in 0..10 {
+    let mut ready_ms = None;
+    for i in 1..=30 {
         FreeRtos::delay_ms(10);
         if read::<1>(bus, addr, 0x2e).is_some_and(|[status]| status & 1 != 0) {
+            ready_ms = Some(i * 10);
             break;
         }
     }
     let ctrl: Option<[u8; 7]> = read(bus, addr, 0x02);
-    println!("[sensors] QMI8658 at 0x{addr:02x} CTRL1..7={ctrl:02x?}");
+    // freeink-sdk reads gyro (0x3b) before accel (0x35).
+    let gyro: Option<[u8; 6]> = read(bus, addr, 0x3b);
     let data = read(bus, addr, 0x35);
+    println!("[sensors] QMI8658 at 0x{addr:02x} CTRL1..7={ctrl:02x?} aDA after {ready_ms:?} ms accel raw {data:02x?} gyro raw {gyro:02x?}");
     if let Err(error) = bus.write(addr, &[0x08, 0x00], timeout) {
         log::warn!("[i2c] QMI8658 standby: {error}");
     }

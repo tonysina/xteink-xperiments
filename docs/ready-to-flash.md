@@ -140,7 +140,7 @@ Final stage (sleep, sensors, `/status` and `/metrics`, bench commands, metrics; 
 | HTTP | 3/3, suite 22 × 200, stalled upload dropped |
 | BLE | 20/180/200 B arrive; 201 B rejected with Invalid Attribute Value Length |
 | `bench` | `wifi-drop` reconnect 2.76 s (was 6.9 s with all-channel scan); `render 2` and `snapshot` ok |
-| Sensors | BQ27220 99 %, -47 mA at boot; DS3231 time ok, temperature null (as the C build); **QMI8658 still reads 32767 on all axes** with CTRL1..7 read back as written (open; no build reads it correctly yet) |
+| Sensors | BQ27220 99 %, -47 mA at boot; DS3231 time ok, temperature null (as the C build); QMI8658 fixed 2026-12-04: it accepted the config but never sampled (aDA never set, data registers at reset values). A soft reset (0x60 ← 0xB0, done in 5 ms) and a longer first-sample wait (aDA after 140 ms) fix it; flat on a desk it reads X 881, Y 647, Z −16,240 (≈ 0.05, 0.04, −0.99 g). The esp-hal and ESP-IDF C builds still lack the reset |
 | Sleep / wake | Power → deep sleep, Power → boot to splash, twice. Idle (2026-12-04): `bench idle` → `idle_to_sleep` 300,016 ms → `@B end idle ok` → deep sleep; Power wakes it from idle sleep. The two end lines were lost when printed after the panel sleep; they now print before it. Wake-cause line not captured (logged before USB reconnects) |
 | Stacks unused | main 5.7 KB of 8 KB; esp_timer 3.9 KB; Tmr Svc 1.8 KB; IDLE 1.4 KB |
 
