@@ -144,6 +144,17 @@ Final stage (sleep, sensors, `/status` and `/metrics`, bench commands, metrics; 
 | Sleep / wake | Power → deep sleep, Power → boot to splash, twice. Idle (2026-12-04): `bench idle` → `idle_to_sleep` 300,016 ms → `@B end idle ok` → deep sleep; Power wakes it from idle sleep. The two end lines were lost when printed after the panel sleep; they now print before it. Wake-cause line not captured (logged before USB reconnects) |
 | Stacks unused | main 5.7 KB of 8 KB; esp_timer 3.9 KB; Tmr Svc 1.8 KB; IDLE 1.4 KB |
 
+Capability check (`foundations/specs/rust-idf-capability-check.md`; build `--features cap-https,cap-sd,cap-hid` with `sdkconfig.caps`; 2026-12-04). WiFi + BLE + HTTP + both framebuffers up throughout. Static RAM +2,220 B over the default build.
+
+| Check | Result |
+|---|---|
+| HTTPS | `GET https://www.howsmyssl.com/a/check` 200, certificate verified by the bundle, connect+TLS 1.3 s. Heap low during the handshake 8,436 B with BLE advertising, **5,520 B with the Mac connected as a keyboard**. After: 51 KB free, largest block 13–14 KB until the next allocations settle (back to 41 KB). No new mbedTLS options (dynamic buffers were already on) |
+| SD | Shared SPI2 with the panel (MISO 7, CS 12, power 13), DMA on. Mount with no format and no writes, 29,820 MB card, root listed. Heap low 42.4 KB. Panel refreshes afterwards at normal speed (fast 0.50 s, full 1.82–1.93 s, as the default build). Read speed not measured: the largest root file is 4.6 KB |
+| HID | Mac pairs (Just Works, bonded), lists X3-R as a Keyboard and subscribes to key reports. Bond survives a restart: the Mac reconnects encrypted without a prompt. Arrow keys reach the Mac: `bench hid-key` (Right then Left, the front-button path) reset the Mac's `HIDIdleTime` to ≈0.6 s three times out of three. The `X3-R` text service still works over the same link (13 B write → panel refresh). HID costs no measurable heap |
+| Combined | hid, https, sd, hid-key, hid, snapshot in one boot: all ok. **Minimum heap 5,520 B** (the TLS handshake); steady 51.6 KB |
+
+Fixes found on the device: advertising must carry the HID UUID 0x1812 or macOS does not list X3-R (raw advertising payload under `cap-hid`). A stale NimBLE bond entry from older firmware (80 B where 88 B is expected) blocks loading any bond; `bench hid-clear` erases the `nimble_bond` NVS namespace.
+
 ## First session order
 
 1. Get the user's explicit go-ahead. Do not start before it.
