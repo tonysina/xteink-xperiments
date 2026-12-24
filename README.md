@@ -1,12 +1,16 @@
-# xteink-xperiments
+# Choosing a Rust firmware stack for the Xteink X3
 
-New, non-reader firmware for the **Xteink X3** e-ink device (ESP32-C3, 792×528 e-ink, IMU, RTC, fuel gauge, WiFi, BLE).
+The X3 could get an IP address but couldn't serve a page. A trace showed the TCP request reaching the device and the stack generating a reply. The Mac never received the reply.
 
-- **Ideas** live on the GitHub Project [*X3 ideas*](#) (one issue per idea, labelled `idea`). Rejected ideas and existing
-  community projects are in [docs/ideas.md](docs/ideas.md).
+I instrumented the radio on the same X3 with two builds. With esp-radio, **50–70% of transmit callbacks reported no acknowledgment**. With ESP-IDF, **all 1,005 transmissions were acknowledged** and the HTTP checks passed. The exact cause remained open. The comparison gave me enough evidence to keep Rust and switch to ESP-IDF for the radio.
+
+[Device results](docs/ready-to-flash.md) · [Foundation comparison](docs/foundations.md) · [Benchmarks](foundations/bench/results/REPORT-1.md)
+
+## Reproducing the comparison
+
 - **Foundation**: [`foundations/d-rust-idf/`](foundations/d-rust-idf/), Rust std on ESP-IDF 5.5.6 (esp-idf-svc, NimBLE),
   chosen 2026-12-04 after it passed the device checklist and the capability check (HTTPS, SD, BLE HID); results in
-  [docs/ready-to-flash.md](docs/ready-to-flash.md). All ideas use it.
+  [docs/ready-to-flash.md](docs/ready-to-flash.md).
 - **Bake-off builds**, kept as reference:
   - [`foundations/ab-hybrid/`](foundations/ab-hybrid/): ESP-IDF 5.5.6 in C, with the reference X3 display drivers vendored unchanged.
   - [`foundations/c-rust-esphal/`](foundations/c-rust-esphal/): no_std Rust (esp-hal, Embassy, esp-radio, TrouBLE). Its WiFi
@@ -34,5 +38,5 @@ cd foundations/bench && python3 run.py --help
 ```
 
 ## Status
-Milestones: **M1** bench parity in sim + QEMU, **M2** ready to flash, **M3** first X3 session. See the issues.
+Milestones: **M1** bench parity in sim + QEMU, **M2** ready to flash, **M3** first X3 session.
 Current comparison: [docs/foundations.md](docs/foundations.md).
