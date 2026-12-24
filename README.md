@@ -40,3 +40,10 @@ cd foundations/bench && python3 run.py --help
 ## Status
 Milestones: **M1** bench parity in sim + QEMU, **M2** ready to flash, **M3** first X3 session.
 Current comparison: [docs/foundations.md](docs/foundations.md).
+
+## License
+
+My original work is available under the [MIT License](LICENSE). Third-party code retains its own notices.
+
+- FreeInk display drivers and ports · [C notice](foundations/ab-hybrid/components/freeink-x3/vendor/NOTICE) and [Rust notice](foundations/c-rust-esphal/NOTICE)
+- [esp-radio 0.18.0](https://github.com/esp-rs/esp-hal/tree/347003de8a48320bb7724f53045be3afa9204411/esp-radio) with local Wi-Fi diagnostics · [MIT](foundations/c-rust-esphal/vendor/LICENSE-MIT) or [Apache 2.0](foundations/c-rust-esphal/vendor/LICENSE-APACHE)
