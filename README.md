@@ -1,28 +1,35 @@
 # Xteink Experiments
 
-New firmware for the Xteink X3, a pocket e-ink device, for uses other than reading books. It's separate from [InterLeaf](https://github.com/tonysina/interleaf), my reading firmware for the same device.
+The Xteink X3 is a pocket e-reader with an e-ink screen, buttons, Wi-Fi, Bluetooth and a motion sensor. This project is new firmware for using it as something other than a reader. My reading firmware for the same device is [InterLeaf](https://github.com/tonysina/interleaf).
 
-So far this repository holds the groundwork. I tried three foundations: ESP-IDF in C, Rust without an operating system, and Rust on ESP-IDF. I chose Rust on ESP-IDF. On the X3 it ran Wi-Fi, Bluetooth, a web server and two screen buffers with 53.5–54 KB of heap free, and it also supports HTTPS, the SD card and a Bluetooth keyboard.
+The first idea I plan to build is a small console for coding agents: the X3 shows what an agent wants to do, and I approve or deny it with a button. Next on the list are a pin board for things like tickets and recipes, and a presenter remote with speaker notes. None of these is built yet. This repository holds the base they'll run on.
 
-## The Wi-Fi fault
+## What the base does on the X3
 
-With the first Rust build, the X3 could get an IP address but couldn't serve a page. A trace showed the TCP request reaching the device and the stack generating a reply. The Mac never received the reply.
+It's written in Rust on Espressif's ESP-IDF, in [`foundations/d-rust-idf/`](foundations/d-rust-idf/).
 
-I instrumented the radio on the same X3 with two builds. With esp-radio, **50–70% of transmit callbacks reported no acknowledgment**. With ESP-IDF, **all 1,005 transmissions were acknowledged** and the HTTP checks passed. The exact cause remained open. The comparison gave me enough evidence to keep Rust and switch to ESP-IDF for the radio.
+- Shows an image sent over Wi-Fi. If the upload breaks off, the old image stays.
+- Shows text sent over Bluetooth.
+- Pairs with a Mac as a Bluetooth keyboard and sends arrow keys.
+- Makes HTTPS requests with verified certificates, and reads the SD card.
+- Reads the battery gauge, clock and motion sensor.
+- Sleeps when idle or when you press Power, and wakes with Power.
 
-[Device results](docs/ready-to-flash.md) · [Foundation comparison](docs/foundations.md) · [Benchmarks](foundations/bench/results/REPORT-1.md)
+The keyboard, HTTPS and SD card parts are optional build features. With Wi-Fi, Bluetooth, the web server and two screen buffers all running, the default build leaves 53.5–54 KB of memory free. Opening an HTTPS connection is the tightest moment, when free memory drops to about 5.5 KB.
 
-## The three foundations
+## Choosing the base
 
-- **Foundation**: [`foundations/d-rust-idf/`](foundations/d-rust-idf/), Rust std on ESP-IDF 5.5.6 (esp-idf-svc, NimBLE),
-  chosen 2026-12-04 after it passed the device checklist and the capability check (HTTPS, SD, BLE HID); results in
-  [docs/ready-to-flash.md](docs/ready-to-flash.md).
-- **Bake-off builds**, kept as reference:
-  - [`foundations/ab-hybrid/`](foundations/ab-hybrid/): ESP-IDF 5.5.6 in C, with the reference X3 display drivers vendored unchanged.
-  - [`foundations/c-rust-esphal/`](foundations/c-rust-esphal/): no_std Rust (esp-hal, Embassy, esp-radio, TrouBLE). Its WiFi
-    fails at the radio on the X3 (see docs/ready-to-flash.md).
-- **Benchmark**: [`foundations/bench/`](foundations/bench/) (runner and reports), contract in
-  [`foundations/specs/bench/_contract.md`](foundations/specs/bench/_contract.md), patched QEMU in [`foundations/qemu/`](foundations/qemu/).
+I built the same test app three ways and ran each one on the X3.
+
+| Build | Result on the X3 |
+|---|---|
+| [C on ESP-IDF](foundations/ab-hybrid/) | Screen, Wi-Fi, Bluetooth and web server worked, with 47–50 KB of memory free |
+| [Rust without ESP-IDF](foundations/c-rust-esphal/) | Screen and Bluetooth worked, but it couldn't serve a web page |
+| [Rust on ESP-IDF](foundations/d-rust-idf/) | Screen, Wi-Fi, Bluetooth and web server worked, with 53.5–54 KB free. Chosen on December 4, 2026 |
+
+The second build could get an IP address, and a trace showed it receiving requests and generating replies that never reached the Mac. I counted radio transmissions on the same device with two builds. With esp-radio, the Wi-Fi library in the second build, **50–70% of transmit callbacks reported no acknowledgment**. With ESP-IDF, **all 1,005 transmissions were acknowledged**. I didn't find the exact cause. The comparison was enough to keep Rust and use ESP-IDF for the radio.
+
+[Device results](docs/ready-to-flash.md) · [Foundation comparison](docs/foundations.md) · [Radio investigation](docs/radio-diag/) · [Benchmarks](foundations/bench/results/REPORT-1.md) · [Patched QEMU](foundations/qemu/)
 
 ## Rules
 - **Simulation first.** Test in the host simulator and QEMU. A build is flashed to a test X3 only after it passes
@@ -42,10 +49,6 @@ cd foundations/c-rust-esphal && cargo build --release && cargo test -p x3-core -
 # Benchmark both in sim and QEMU
 cd foundations/bench && python3 run.py --help
 ```
-
-## Status
-Milestones: **M1** bench parity in sim + QEMU, **M2** ready to flash, **M3** first X3 session.
-Current comparison: [docs/foundations.md](docs/foundations.md).
 
 ## License
 
