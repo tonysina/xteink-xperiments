@@ -1,6 +1,6 @@
 # Bake-off build 2: Rust esp-hal + Embassy (option C)
 
-Baseline: `REPORT.md` (unchanged). Evidence log: `checkpoints/c-rust-bakeoff.md`. Nothing ran on hardware
+Baseline: `REPORT.md` (unchanged). Nothing ran on hardware
 (scope: simulation only). Date 2026-12-01, Claude Opus 5.5 worker.
 
 ## 1. Verdict

@@ -1,6 +1,6 @@
 # Bench readiness: Rust build (c-rust-esphal)
 
-Date 2026-12-01. Scope: bench contract sections 1–4. Nothing was flashed or connected. Settings: `PARITY.md`. Evidence log: `checkpoints/bench-rust.md`.
+Date 2026-12-01. Scope: bench contract sections 1–4. Nothing was flashed or connected. Settings: `PARITY.md`.
 
 ## What is implemented per environment
 

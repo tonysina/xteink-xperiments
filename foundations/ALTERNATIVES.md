@@ -1,8 +1,7 @@
 # Alternatives to the esp-hal/esp-radio foundation for the X3 (2026-12-03)
 
 Why this exists: on the X3, esp-radio (1.0.0-beta.1 and 0.18.0) gets no ACK for 50–70 % of WiFi TX frames. ESP-IDF 5.5.6 on the same unit lost 0 of 1005
-(`COMPARISON.md`, `checkpoints/rust-wifi-tx-diag.md`). A separate job is looking for the root cause. This page is the fallback if that job fails.
-Evidence log: `checkpoints/alt-foundations-research.md`. "Unverified" means no source was found.
+([radio investigation](../docs/radio-investigation.md)). "Unverified" means no source was found.
 
 ## Ranked table
 

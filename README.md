@@ -53,7 +53,7 @@ The same test app, built three ways and run on the X3:
 
 The second build received web requests and generated replies that never reached the Mac. With esp-radio, its Wi-Fi library, 50–70% of transmit callbacks reported no acknowledgment. With ESP-IDF on the same device, all 1,005 transmissions were acknowledged. The exact cause is unknown.
 
-[Device results](docs/ready-to-flash.md) · [Foundation comparison](docs/foundations.md) · [Radio investigation](docs/radio-diag/) · [Benchmarks](foundations/bench/results/REPORT-1.md) · [Patched QEMU](foundations/qemu/)
+[Device results](docs/device-results.md) · [Foundation comparison](docs/foundations.md) · [Radio investigation](docs/radio-investigation.md) · [Benchmarks](foundations/bench/results/REPORT-1.md) · [Patched QEMU](foundations/qemu/)
 
 ## Build
 

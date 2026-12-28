@@ -1,12 +1,11 @@
-## Benchmark contract (shared by all bench workers; do not change it, report problems instead)
+# Benchmark contract
 
 Goal: measure the ESP-IDF hybrid (`foundations/ab-hybrid/`) and the Rust build (`foundations/c-rust-esphal/`)
-objectively, with the same workload, the same metrics and comparable settings. Environments: host simulator,
-QEMU, and later a real X3 the user will provide. **Nothing is flashed to any device in this work.**
+objectively, with the same workload, the same metrics and comparable settings. Environments: host simulator
+and QEMU.
 
-### Rules for every bench worker
-- No flashing, erasing or connecting to any device. No commits. Stay in the directories your spec names.
-- Do not touch `~/.platformio`. Use the toolchains already inside each build directory.
+### Rules
+- Use the toolchains already inside each build directory.
 - Keep both builds' existing tests passing: ab-hybrid `make -C host test` and `bash host/e2e.sh`;
   Rust `cargo test -p x3-core`, `python3 sim/e2e.py`, `sh sim/e2e-hybrid.sh` (see each BAKEOFF.md for env setup).
 

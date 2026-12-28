@@ -36,7 +36,7 @@ qemu = ["esp-println/uart"]
 # WiFi, BLE and HTTP. Left out of the qemu build (no radio model), as the ESP-IDF hybrid does.
 radio = ["dep:esp-radio", "dep:trouble-host", "dep:embassy-sync-07", "dep:embassy-net", "dep:picoserve", "esp-rtos/esp-radio"]
 wifi-diag = ["radio", "esp-radio/wifi-diag"]
-# Radio bring-up candidates (src/radio_fix.rs, checkpoints/rust-radio-init-diff.md); device tests only.
+# Radio bring-up candidates (src/radio_fix.rs, docs/radio-investigation.md); device tests only.
 phy-hooks = ["radio"]
 phy-track = ["radio"]
 rtc-dbias = []

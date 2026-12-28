@@ -2,7 +2,7 @@
 
 **Decision (2026-12-04): Rust std on ESP-IDF (`foundations/d-rust-idf`) is the foundation for all ideas.** On the X3 it
 ran WiFi + BLE + HTTP + two framebuffers with 53.5–54 KB free heap (C build 47–50 KB), and it adds HTTPS, SD and a BLE
-keyboard (`docs/ready-to-flash.md`). The no_std Rust build's WiFi fails at the radio on the X3. The QEMU numbers below
+keyboard (`docs/device-results.md`). The no_std Rust build's WiFi fails at the radio on the X3. The QEMU numbers below
 compare the two bake-off builds and are kept for history.
 
 Measured in patched QEMU with `-icount shift=3,sleep=off` (instruction-count time, repeatable run to run).

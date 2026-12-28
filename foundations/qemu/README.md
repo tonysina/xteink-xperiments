@@ -86,4 +86,3 @@ Run, per image: `(sleep 30; echo quit) | target/qemu-obj/qemu-system-riscv32 -no
   X3 from a stuck bus.
 - Not checked: Wi-Fi and BLE (no radio model), panel SPI and BUSY, ADC buttons, and timer-driven work after
   `after_display` in the Rust build. Only the boot and splash path is proven.
-- `tools/qemu-hal.patch` and `tools/qemu-heap.patch` (the previous worker's esp-hal drafts) are superseded and unused.

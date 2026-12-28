@@ -1,7 +1,7 @@
 # Foundation options A, B, C: comparison (2026-12-01)
 
 Sources: `a-espidf-native/REPORT.md`, `b-espidf-freeink/REPORT.md`, `c-rust-esphal/REPORT.md`.
-Workers: A and B on Claude Opus 5.5, C on GPT-6.2 (so model differences may affect C's report).
+A and B were built with Claude Opus 5.5 and C with GPT-6.2, so model differences may affect C's report.
 Nothing has run on hardware. All free-heap numbers with radios on are estimates.
 
 | | A: ESP-IDF native (C) | B: ESP-IDF + freeink shim (C++) | C: Rust esp-hal + Embassy |

@@ -1,4 +1,4 @@
-// Radio bring-up steps ESP-IDF 5.5.6 does and esp-hal/esp-phy skip (checkpoints/rust-radio-init-diff.md).
+// Radio bring-up steps ESP-IDF 5.5.6 does and esp-hal/esp-phy skip (docs/radio-investigation.md).
 // Each is a device-test candidate behind its own feature; the default build has none of them.
 
 /// `phy-hooks`: the PHY blob's weak hooks, as ESP-IDF overrides them in components/esp_phy/src/phy_override.c.

@@ -3,7 +3,7 @@
 Date: 2026-12-01. Status: accepted.
 
 **Decision.** All work is tested in the host simulator and QEMU first. A build is flashed to a test X3 only after it
-passes the ready-to-flash checklist and the owner approves. Flashing is deferred, not banned.
+passes them.
 
 **Consequences.**
 - Both builds keep a host simulator that runs the real app layer, and a QEMU build of the real firmware.

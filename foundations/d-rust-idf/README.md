@@ -1,6 +1,6 @@
 # d-rust-idf: Rust std on ESP-IDF, RAM fit test (X3 / ESP32-C3)
 
-Spec: `../specs/rust-idf-ram-test.md`. Versions: esp-idf-svc 0.54.2, esp-idf-hal 0.48.0, esp-idf-sys 0.39.0,
+Versions: esp-idf-svc 0.54.2, esp-idf-hal 0.48.0, esp-idf-sys 0.39.0,
 ESP-IDF v5.5.6, Rust nightly-2026-10-19 (build-std), BLE through esp-idf-svc's own NimBLE wrapper (`esp_idf_svc::ble`).
 
 ## Build
