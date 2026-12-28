@@ -7,3 +7,4 @@ build.log
 *.log
 sim-out/
 host/build/
+.cache/
