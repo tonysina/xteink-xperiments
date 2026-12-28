@@ -1,12 +1,18 @@
-# Choosing a Rust firmware stack for the Xteink X3
+# Xteink Experiments
 
-The X3 could get an IP address but couldn't serve a page. A trace showed the TCP request reaching the device and the stack generating a reply. The Mac never received the reply.
+New firmware for the Xteink X3, a pocket e-ink device, for uses other than reading books. It's separate from [InterLeaf](https://github.com/tonysina/interleaf), my reading firmware for the same device.
+
+So far this repository holds the groundwork. I tried three foundations: ESP-IDF in C, Rust without an operating system, and Rust on ESP-IDF. I chose Rust on ESP-IDF. On the X3 it ran Wi-Fi, Bluetooth, a web server and two screen buffers with 53.5–54 KB of heap free, and it also supports HTTPS, the SD card and a Bluetooth keyboard.
+
+## The Wi-Fi fault
+
+With the first Rust build, the X3 could get an IP address but couldn't serve a page. A trace showed the TCP request reaching the device and the stack generating a reply. The Mac never received the reply.
 
 I instrumented the radio on the same X3 with two builds. With esp-radio, **50–70% of transmit callbacks reported no acknowledgment**. With ESP-IDF, **all 1,005 transmissions were acknowledged** and the HTTP checks passed. The exact cause remained open. The comparison gave me enough evidence to keep Rust and switch to ESP-IDF for the radio.
 
 [Device results](docs/ready-to-flash.md) · [Foundation comparison](docs/foundations.md) · [Benchmarks](foundations/bench/results/REPORT-1.md)
 
-## Reproducing the comparison
+## The three foundations
 
 - **Foundation**: [`foundations/d-rust-idf/`](foundations/d-rust-idf/), Rust std on ESP-IDF 5.5.6 (esp-idf-svc, NimBLE),
   chosen 2026-12-04 after it passed the device checklist and the capability check (HTTPS, SD, BLE HID); results in
