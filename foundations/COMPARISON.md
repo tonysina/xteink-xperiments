@@ -46,7 +46,7 @@ simulation (host simulator, QEMU): test as much as possible there first; flash t
 
 Both builds implement the same bake-off app (see `ab-hybrid/BAKEOFF.md`, `c-rust-esphal/BAKEOFF.md`) and both pass the
 same host end-to-end harness (curl upload, wrong-size 400, `/status`, buttons, BLE text, 7 frames). Both are kept as
-foundations. Which ideas suit which build is recorded per idea in `IDEAS.md` and `ideas.html` (field "Build").
+foundations.
 
 | | ESP-IDF hybrid | Rust |
 |---|---|---|
